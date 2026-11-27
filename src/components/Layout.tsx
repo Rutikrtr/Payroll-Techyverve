@@ -1,6 +1,6 @@
 import { Suspense, useEffect, useState, type ReactNode } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
-import { Building, Building2, CalendarCheck, Globe, Phone, FileText, ClipboardCheck, LayoutDashboard, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Settings, Sparkles, Users, X } from "lucide-react";
+import { Building, Building2, CalendarCheck, Globe, FileText, ClipboardCheck, LayoutDashboard, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Settings, Sparkles, Users, X } from "lucide-react";
 import { useAuth } from "../lib/auth";
 import { cx, IconButton, Skeleton } from "./ui";
 import { initials } from "../lib/format";
@@ -107,11 +107,11 @@ export default function Layout() {
       </nav>
       {!mini && (
         <div className="mx-3 mb-3 rounded-xl bg-white/[.05] p-3.5 ring-1 ring-white/10">
-          <div className="text-[13px] font-semibold text-white">Payroll by Techyverve</div>
-          <div className="mt-0.5 text-[11px] leading-snug text-white/50">by SN Mastermind Software Private Limited</div>
+          <div className="text-[13px] font-semibold text-white">Techyverve Payroll</div>
+          <div className="mt-0.5 text-[11px] leading-snug text-white/50">By SN Mastermind Software Private Limited</div>
           <div className="mt-3 space-y-1.5 text-[12px]">
             <a href="https://www.techyverve.in" target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-white/75 transition-colors hover:text-white"><Globe className="size-3.5 text-wine-300" />www.techyverve.in</a>
-            <a href="tel:+917276156939" className="num flex items-center gap-2 text-white/75 transition-colors hover:text-white"><Phone className="size-3.5 text-wine-300" />+91 72761 56939</a>
+            <a href="https://www.snmastermind.co.in/" target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-white/75 transition-colors hover:text-white"><Globe className="size-3.5 text-wine-300" />www.snmastermind.co.in</a>
           </div>
         </div>
       )}
