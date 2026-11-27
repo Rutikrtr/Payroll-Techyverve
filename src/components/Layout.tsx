@@ -1,6 +1,6 @@
 import { Suspense, useEffect, useState, type ReactNode } from "react";
-import { NavLink, Outlet } from "react-router-dom";
-import { Building, Building2, CalendarCheck, FileText, ClipboardCheck, LayoutDashboard, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Settings, Sparkles, Users, X } from "lucide-react";
+import { NavLink, Outlet, useLocation } from "react-router-dom";
+import { Building, Building2, CalendarCheck, Globe, Phone, FileText, ClipboardCheck, LayoutDashboard, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Settings, Sparkles, Users, X } from "lucide-react";
 import { useAuth } from "../lib/auth";
 import { cx, IconButton, Skeleton } from "./ui";
 import { initials } from "../lib/format";
@@ -25,9 +25,7 @@ const hrNav: Item[] = [
 
 function LogoMark() {
   return (
-    <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-b from-wine-600 to-wine-800 text-white shadow-[inset_0_1px_0_rgba(255,255,255,.25),0_4px_12px_-4px_rgba(138,37,70,.7)]">
-      <svg viewBox="0 0 32 32" className="size-5" aria-hidden><path d="M8 9h16M16 9v15" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" /></svg>
-    </div>
+    <img src="/icons/icon-192.png" alt="" width={32} height={32} className="size-8 shrink-0 rounded-[10px] shadow-[0_0_0_1px_rgba(255,255,255,.12),0_6px_14px_-6px_rgba(0,0,0,.6)]" />
   );
 }
 
@@ -36,8 +34,7 @@ export function Logo({ light }: { light?: boolean }) {
     <div className="flex items-center gap-2.5">
       <LogoMark />
       <div className="leading-none">
-        <div className={cx("font-display text-[15px] font-semibold tracking-tight", light ? "text-white" : "text-ink")}>Techyverve</div>
-        <div className={cx("text-[11px] mt-0.5", light ? "text-white/60" : "text-ink-3")}>Payroll</div>
+        <div className={cx("font-display text-[16px] font-semibold tracking-tight", light ? "text-white" : "text-ink")}>Payverve</div>
       </div>
     </div>
   );
@@ -58,6 +55,7 @@ const readCollapsed = () => { try { return localStorage.getItem(COLLAPSE_KEY) ==
 
 export default function Layout() {
   const { profile, firm, session, signOut } = useAuth();
+  const loc = useLocation();
   const [open, setOpen] = useState(false); // mobile drawer
   const [collapsed, setCollapsed] = useState(readCollapsed); // desktop: icons only
   const nav = profile?.role === "superadmin" ? adminNav : hrNav
@@ -95,20 +93,7 @@ export default function Layout() {
           </>
         )}
       </div>
-      {!mini && (
-        <div className="px-3 pb-2">
-          <div className="flex items-center gap-3 rounded-lg bg-white/[.06] px-3 py-2.5 ring-1 ring-white/10 shadow-[inset_0_1px_0_rgba(255,255,255,.06)]">
-            {profile?.role !== "superadmin" && firm?.logo_url && (
-              <img src={firm.logo_url} alt="" className="size-9 shrink-0 rounded-md bg-white object-contain p-0.5" />
-            )}
-            <div className="min-w-0">
-              <div className="text-[11px] uppercase tracking-[0.08em] text-white/45">{profile?.role === "superadmin" ? "Platform" : "Workspace"}</div>
-              <div className="mt-0.5 truncate text-[14px] font-medium" title={name}>{profile?.role === "superadmin" ? "Super Admin Console" : firm?.name}</div>
-            </div>
-          </div>
-        </div>
-      )}
-      <nav className={cx("flex-1 space-y-1 py-3", mini ? "px-2" : "px-3")} aria-label="Main">
+      <nav className={cx("flex-1 space-y-1 overflow-y-auto py-3", mini ? "px-2" : "px-3")} aria-label="Main">
         {nav.map((n) => (
           <NavLink key={n.to} to={n.to} end={n.end} onClick={() => setOpen(false)} title={mini ? n.label : undefined} aria-label={mini ? n.label : undefined}
             className={({ isActive }) => cx(
@@ -120,6 +105,16 @@ export default function Layout() {
           </NavLink>
         ))}
       </nav>
+      {!mini && (
+        <div className="mx-3 mb-3 rounded-xl bg-white/[.05] p-3.5 ring-1 ring-white/10">
+          <div className="text-[13px] font-semibold text-white">Payroll by Techyverve</div>
+          <div className="mt-0.5 text-[11px] leading-snug text-white/50">by SN Mastermind Software Private Limited</div>
+          <div className="mt-3 space-y-1.5 text-[12px]">
+            <a href="https://www.techyverve.in" target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-white/75 transition-colors hover:text-white"><Globe className="size-3.5 text-wine-300" />www.techyverve.in</a>
+            <a href="tel:+917276156939" className="num flex items-center gap-2 text-white/75 transition-colors hover:text-white"><Phone className="size-3.5 text-wine-300" />+91 72761 56939</a>
+          </div>
+        </div>
+      )}
       <div className={cx("border-t border-white/10", mini ? "p-2" : "p-3")}>
         {mini ? (
           <div className="flex flex-col items-center gap-2">
@@ -156,7 +151,7 @@ export default function Layout() {
           <Logo />
         </header>
         <main id="main" className="mx-auto max-w-[1400px] px-4 py-6 sm:px-6 lg:px-10 lg:py-9">
-          <Suspense fallback={<PageSkeleton />}><Outlet /></Suspense>
+          <Suspense fallback={<PageSkeleton />}><div key={loc.pathname} className="page-in"><Outlet /></div></Suspense>
         </main>
       </div>
     </div>
