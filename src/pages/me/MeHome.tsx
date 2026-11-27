@@ -33,6 +33,7 @@ export default function MeHome() {
   const [params, setParams] = useSearchParams();
   const tab: Tab = (["today", "attendance", "holidays", "payslips", ...(requestsOn ? ["requests"] as const : [])] as const).find((t) => t === params.get("tab")) ?? "today";
   const setTab = (t: Tab) => setParams({ tab: t }, { replace: true });
+  useEffect(() => { window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior }); }, [tab]);
   const [me, setMe] = useState<(Employee & { branches: { name: string } | null }) | null>(null);
 
   useEffect(() => {
@@ -51,7 +52,7 @@ export default function MeHome() {
         </div>
         {tab !== "today" && <h1 className="mb-4 flex items-center justify-between text-[24px] font-medium tracking-[-0.02em] sm:hidden"><span>{tab === "attendance" ? "My attendance" : tab === "holidays" ? "Holidays" : tab === "requests" ? "Leave & claims" : "Payslips"}</span><ThemeButton /></h1>}
         <div className="hidden sm:block"><Tabs value={tab} onChange={setTab} items={[{ value: "today", label: "Today" }, { value: "attendance", label: "My attendance" }, { value: "holidays", label: "Holidays" }, { value: "payslips", label: "Payslips" }, ...(requestsOn ? [{ value: "requests" as Tab, label: "Leave & claims" }] : [])]} /></div>
-        <div className="sm:mt-5">
+        <div key={tab} className="page-in stagger sm:mt-5">
           {tab === "today" && <><Today me={me} />{!isStandalone() && <div className="mt-4"><InstallApp /></div>}</>}
           {tab === "attendance" && <MyAttendance me={me} />}
           {tab === "holidays" && <Holidays />}
@@ -218,7 +219,7 @@ function MyAttendance({ me }: { me: Employee }) {
           </div>
         </div>
 
-        <div className="mt-5 grid grid-cols-7 gap-1.5 sm:gap-2">
+        <div key={month} className="fade-in mt-5 grid grid-cols-7 gap-1.5 sm:gap-2">
           {WEEK.map((w, i) => <div key={w} className={cx("pb-1 text-center text-[12px] font-medium", offs.has(i) ? "text-wine-600" : "text-ink-3")}>{w}</div>)}
           {rows === null || !settings ? Array.from({ length: 35 }, (_, i) => <div key={i} className="skeleton aspect-square !rounded-2xl" />) : <>
             {Array.from({ length: lead }, (_, i) => <div key={`l${i}`} aria-hidden />)}
