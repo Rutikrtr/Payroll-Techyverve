@@ -40,14 +40,14 @@ export default function MeHome() {
   }, [profile]);
 
   return (
-    <PortalLayout subtitle={me ? `${me.full_name} · ${me.branches?.name ?? ""} branch` : "Employee"}>
+    <PortalLayout subtitle={me ? `${me.full_name}${me.branches?.name ? ` · ${me.branches.name}` : ""}` : "Employee"}>
       {!me ? <Skeleton className="h-64" /> : (<>
-        <div className={tab === "today" ? "relative mb-5" : "relative mb-5 sm:block hidden"}>
+        <div className={tab === "today" ? "relative mb-[clamp(20px,3.2vh,36px)]" : "relative mb-5 sm:block hidden"}>
           <ThemeButton className="absolute right-0 top-0 sm:hidden" />
           <p className="text-[13px] text-ink-3">{greeting()}</p>
-          <h1 className="mt-0.5 text-[30px] font-medium leading-[1.1] tracking-[-0.03em]">Hi, {me.full_name.split(" ")[0]}</h1>
+          <h1 className="mt-0.5 text-[30px] font-medium leading-[1.1] tracking-[-0.03em]">Hi, {callName(me.full_name)}</h1>
           <p className="mt-1.5 text-[15px] font-medium text-wine-700">{firm?.name}</p>
-          <p className="mt-0.5 text-[13px] text-ink-3">{me.emp_code}{me.designation ? ` · ${me.designation}` : ""} · {me.branches?.name} branch</p>
+          <p className="mt-0.5 text-[13px] text-ink-3">{me.emp_code}{me.designation ? ` · ${me.designation}` : ""}{me.branches?.name ? ` · ${me.branches.name}` : ""}</p>
         </div>
         {tab !== "today" && <h1 className="mb-4 flex items-center justify-between text-[24px] font-medium tracking-[-0.02em] sm:hidden"><span>{tab === "attendance" ? "My attendance" : tab === "holidays" ? "Holidays" : tab === "requests" ? "Leave & claims" : "Payslips"}</span><ThemeButton /></h1>}
         <div className="hidden sm:block"><Tabs value={tab} onChange={setTab} items={[{ value: "today", label: "Today" }, { value: "attendance", label: "My attendance" }, { value: "holidays", label: "Holidays" }, { value: "payslips", label: "Payslips" }, ...(requestsOn ? [{ value: "requests" as Tab, label: "Leave & claims" }] : [])]} /></div>
@@ -63,6 +63,8 @@ export default function MeHome() {
   );
 }
 
+/** Name for the greeting. Names saved as "Surname First Middle" (3+ words) use the middle word, else the first. */
+const callName = (full: string) => { const w = full.trim().split(String.fromCharCode(32)).filter(Boolean); return w.length >= 3 ? w[1] : w[0]; };
 const greeting = () => { const h = new Date().getHours(); return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening"; };
 const secsOf = (t: string) => { const [h, m, s] = t.split(":").map(Number); return h * 3600 + m * 60 + (s || 0); };
 const nowSecs = () => { const d = new Date(); return d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds(); };
@@ -93,7 +95,7 @@ function Today({ me }: { me: Employee }) {
   const [hh, mm, ss] = hms(worked);
 
   return (
-    <div className="grid gap-7 md:grid-cols-[1.2fr_1fr] md:gap-4">
+    <div className="grid gap-[clamp(24px,3.6vh,40px)] md:grid-cols-[1.2fr_1fr] md:gap-4">
       <section className="relative overflow-hidden rounded-[28px] bg-gradient-to-br from-wine-600 via-wine-700 to-wine-900 p-6 text-white shadow-[0_24px_48px_-24px_rgba(123,30,58,.9)]">
         <div className="pointer-events-none absolute -right-20 -top-24 size-64 rounded-full bg-white/10 blur-2xl" aria-hidden />
         <div className="pointer-events-none absolute -bottom-24 -left-10 size-56 rounded-full bg-black/20 blur-2xl" aria-hidden />
@@ -111,7 +113,7 @@ function Today({ me }: { me: Employee }) {
           </div>
 
           <div className="num mt-5 flex items-baseline font-display font-medium tracking-[-0.04em]" aria-live="off" aria-label={`Worked ${Number(hh)} hours ${Number(mm)} minutes`}>
-            <span className="text-[64px] leading-none">{hh}:{mm}</span>
+            <span className="text-[clamp(52px,17vw,76px)] leading-none">{hh}:{mm}</span>
             <span className="ml-1 text-[28px] leading-none text-white/60">:{ss}</span>
           </div>
           <div className="mt-1 text-[13px] text-white/70">{step === "in" ? "Your timer starts when you scan in" : step === "out" ? "Time worked since check-in" : "Time worked today"}</div>

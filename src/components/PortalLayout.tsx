@@ -27,7 +27,7 @@ function EmployeeTabBar() {
   };
   return (
     <nav aria-label="App" className="no-print fixed inset-x-0 bottom-0 z-30 px-3 sm:hidden" style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 10px)" }}>
-      <div className="mx-auto flex h-[68px] max-w-md items-center rounded-full bg-[rgb(var(--surface)/.92)] px-2 shadow-[0_18px_40px_-12px_rgba(0,0,0,.55),0_0_0_1px_rgb(var(--line))] backdrop-blur-xl">
+      <div className="mx-auto flex h-[68px] max-w-md items-center rounded-full bg-[rgb(var(--surface)/.92)] px-2 shadow-[0_10px_30px_-14px_rgba(0,0,0,.35),0_0_0_1px_rgb(var(--line))] backdrop-blur-xl">
         {item("/me?tab=today", "today", "Home", <House className="size-[21px]" />)}
         {item("/me?tab=attendance", "attendance", "Attendance", <CalendarCheck className="size-[21px]" />)}
         <Link to="/scan" aria-label="Scan QR to check in or out" aria-current={tab === "scan" ? "page" : undefined} className="flex flex-1 items-center justify-center">
@@ -96,7 +96,7 @@ export default function PortalLayout({ subtitle, children }: { subtitle: string;
 function EmployeeShell({ subtitle, children }: { subtitle: string; children: ReactNode }) {
   useApplyTheme();
   return (
-    <div className="min-h-screen">
+    <div className="min-h-[100dvh]">
       <EmployeeHeader subtitle={subtitle} />
       <main id="main" className="mx-auto max-w-6xl px-4 pb-32 sm:px-6 sm:pb-8 sm:pt-4 lg:pt-8" style={{ paddingTop: "max(20px, calc(env(safe-area-inset-top) + 16px))" }}>{children}</main>
       <EmployeeTabBar />
