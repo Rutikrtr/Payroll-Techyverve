@@ -3,7 +3,7 @@ import { Link, useLocation } from "react-router-dom";
 import { CalendarCheck, CalendarDays, ClipboardList, FileText, House, LogOut, Moon, ScanLine, Sun } from "lucide-react";
 import { useAuth } from "../lib/auth";
 import { hasFeature } from "../lib/features";
-import { useAppTheme } from "../lib/theme";
+import { useApplyTheme, useTheme } from "../lib/theme";
 import { initials } from "../lib/format";
 import { Logo } from "./Layout";
 import { cx, IconButton } from "./ui";
@@ -46,10 +46,10 @@ function EmployeeTabBar() {
 
 function EmployeeHeader({ subtitle }: { subtitle: string }) {
   const { firm, profile } = useAuth();
-  const { theme, toggle } = useAppTheme();
+  const { theme, toggle } = useTheme();
   const name = profile?.full_name || subtitle;
   return (
-    <header className="no-print sticky top-0 z-20 bg-canvas/80 backdrop-blur-xl" style={{ paddingTop: "env(safe-area-inset-top)" }}>
+    <header className="no-print sticky top-0 z-20 hidden bg-canvas/80 backdrop-blur-xl sm:block" style={{ paddingTop: "env(safe-area-inset-top)" }}>
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:px-6">
         <div className="hidden sm:block"><Logo /></div>
         <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-b from-wine-500 to-wine-800 text-[14px] font-semibold text-white ring-2 ring-wine-700/30 sm:hidden" aria-hidden>
@@ -72,25 +72,34 @@ function EmployeeHeader({ subtitle }: { subtitle: string }) {
 export default function PortalLayout({ subtitle, children }: { subtitle: string; children: ReactNode }) {
   const { firm, profile, signOut } = useAuth();
   const employee = profile?.role === "employee";
+  return employee ? <EmployeeShell subtitle={subtitle}>{children}</EmployeeShell> : (
+    <div className="min-h-screen">
+      <header className="no-print sticky top-0 z-20 border-b border-line bg-canvas/90 backdrop-blur" style={{ paddingTop: "env(safe-area-inset-top)" }}>
+        <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4 sm:px-6">
+          <Logo />
+          <div className="ml-2 hidden min-w-0 border-l border-line pl-3 sm:block">
+            <div className="truncate text-[13px] font-medium">{firm?.name}</div>
+            <div className="truncate text-[12px] text-ink-3">{subtitle}</div>
+          </div>
+          <div className="ml-auto flex items-center gap-2">
+            <span className="hidden font-mono text-[12px] text-ink-3 sm:inline">{profile?.login_id}</span>
+            <IconButton label="Sign out" onClick={signOut}><LogOut className="size-4" /></IconButton>
+          </div>
+        </div>
+      </header>
+      <main id="main" className="mx-auto max-w-6xl px-4 py-4 sm:px-6 lg:py-8">{children}</main>
+    </div>
+  );
+}
+
+/** Employee app: no top bar on phones (pages start with their own heading), floating nav. */
+function EmployeeShell({ subtitle, children }: { subtitle: string; children: ReactNode }) {
+  useApplyTheme();
   return (
     <div className="min-h-screen">
-      {employee ? <EmployeeHeader subtitle={subtitle} /> : (
-        <header className="no-print sticky top-0 z-20 border-b border-line bg-canvas/90 backdrop-blur" style={{ paddingTop: "env(safe-area-inset-top)" }}>
-          <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4 sm:px-6">
-            <Logo />
-            <div className="ml-2 hidden min-w-0 border-l border-line pl-3 sm:block">
-              <div className="truncate text-[13px] font-medium">{firm?.name}</div>
-              <div className="truncate text-[12px] text-ink-3">{subtitle}</div>
-            </div>
-            <div className="ml-auto flex items-center gap-2">
-              <span className="hidden font-mono text-[12px] text-ink-3 sm:inline">{profile?.login_id}</span>
-              <IconButton label="Sign out" onClick={signOut}><LogOut className="size-4" /></IconButton>
-            </div>
-          </div>
-        </header>
-      )}
-      <main id="main" className={cx("mx-auto max-w-6xl px-4 py-4 sm:px-6 lg:py-8", employee && "pb-32 sm:pb-8")}>{children}</main>
-      {employee && <EmployeeTabBar />}
+      <EmployeeHeader subtitle={subtitle} />
+      <main id="main" className="mx-auto max-w-6xl px-4 pb-32 sm:px-6 sm:pb-8 sm:pt-4 lg:pt-8" style={{ paddingTop: "max(20px, calc(env(safe-area-inset-top) + 16px))" }}>{children}</main>
+      <EmployeeTabBar />
     </div>
   );
 }

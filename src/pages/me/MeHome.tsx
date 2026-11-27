@@ -3,6 +3,8 @@ import { useSearchParams } from "react-router-dom";
 import { ChevronLeft, ChevronRight, FileText, LogIn, LogOut, Minus, Plus, Printer } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import { useAuth } from "../../lib/auth";
+import { useTheme } from "../../lib/theme";
+import { Moon, Sun } from "lucide-react";
 import PortalLayout from "../../components/PortalLayout";
 import InstallApp from "../../components/InstallApp";
 import { isStandalone } from "../../lib/install";
@@ -40,13 +42,14 @@ export default function MeHome() {
   return (
     <PortalLayout subtitle={me ? `${me.full_name} · ${me.branches?.name ?? ""} branch` : "Employee"}>
       {!me ? <Skeleton className="h-64" /> : (<>
-        <div className={tab === "today" ? "mb-5" : "mb-5 sm:block hidden"}>
+        <div className={tab === "today" ? "relative mb-5" : "relative mb-5 sm:block hidden"}>
+          <ThemeButton className="absolute right-0 top-0 sm:hidden" />
           <p className="text-[13px] text-ink-3">{greeting()}</p>
           <h1 className="mt-0.5 text-[30px] font-medium leading-[1.1] tracking-[-0.03em]">Hi, {me.full_name.split(" ")[0]}</h1>
           <p className="mt-1.5 text-[15px] font-medium text-wine-700">{firm?.name}</p>
           <p className="mt-0.5 text-[13px] text-ink-3">{me.emp_code}{me.designation ? ` · ${me.designation}` : ""} · {me.branches?.name} branch</p>
         </div>
-        {tab !== "today" && <h1 className="mb-4 text-[24px] font-medium tracking-[-0.02em] sm:hidden">{tab === "attendance" ? "My attendance" : tab === "holidays" ? "Holidays" : tab === "requests" ? "Leave & claims" : "Payslips"}</h1>}
+        {tab !== "today" && <h1 className="mb-4 flex items-center justify-between text-[24px] font-medium tracking-[-0.02em] sm:hidden"><span>{tab === "attendance" ? "My attendance" : tab === "holidays" ? "Holidays" : tab === "requests" ? "Leave & claims" : "Payslips"}</span><ThemeButton /></h1>}
         <div className="hidden sm:block"><Tabs value={tab} onChange={setTab} items={[{ value: "today", label: "Today" }, { value: "attendance", label: "My attendance" }, { value: "holidays", label: "Holidays" }, { value: "payslips", label: "Payslips" }, ...(requestsOn ? [{ value: "requests" as Tab, label: "Leave & claims" }] : [])]} /></div>
         <div className="sm:mt-5">
           {tab === "today" && <><Today me={me} />{!isStandalone() && <div className="mt-4"><InstallApp /></div>}</>}
@@ -401,5 +404,16 @@ function SlipViewer({ children }: { children: ReactNode }) {
         </div>
       )}
     </div>
+  );
+}
+
+/** Light/dark switch shown at the top of each page on phones. */
+function ThemeButton({ className }: { className?: string }) {
+  const { theme, toggle } = useTheme();
+  return (
+    <button type="button" onClick={toggle} aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
+      className={cx("flex size-10 cursor-pointer items-center justify-center rounded-full text-ink-2 ring-1 ring-line transition-colors hover:text-ink active:scale-95", className)}>
+      {theme === "dark" ? <Sun className="size-[18px]" /> : <Moon className="size-[18px]" />}
+    </button>
   );
 }
