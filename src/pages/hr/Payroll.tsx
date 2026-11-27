@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Calculator, ChevronLeft, ChevronRight, Download, Eye, FileSpreadsheet, FileText, Lock, Printer, RotateCcw, Search, Unlock } from "lucide-react";
+import { Calculator, ChevronLeft, ChevronRight, Download, Eye, FileDown, FileSpreadsheet, FileText, Landmark, Lock, Printer, RotateCcw, Search, Unlock } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import { useAuth } from "../../lib/auth";
 import type { Payslip as Slip, PayrollRun, SlipTemplate } from "../../lib/types";
@@ -9,6 +9,8 @@ import { buildRegister, downloadRegisterXlsx } from "../../lib/register";
 import { isStaleChunkError, reloadForNewVersion } from "../../lib/staleChunk";
 import { useSettings } from "../../lib/hooks";
 import { computeSlip, loanDue, type SlipExtras } from "../../lib/payroll";
+import { hasFeature } from "../../lib/features";
+import { buildEcr, currentFy, downloadBankFile, downloadBlob, downloadEsi, downloadTdsRegister, fyLabel, fyMonths } from "../../lib/exports";
 import Payslip from "../../components/Payslip";
 import { daysInMonth, firstOfMonth, initials, money, monthLabel, parseYmd, ymd } from "../../lib/format";
 
@@ -26,6 +28,7 @@ export default function Payroll() {
   const [template, setTemplate] = useState<SlipTemplate | null>(null);
   const [xlsx, setXlsx] = useState<{ branches: { id: string; name: string }[]; branchOf: Map<string, string>; branch: string } | null>(null);
   const [xlsxBusy, setXlsxBusy] = useState(false);
+  const [tds, setTds] = useState<number | null>(null);
 
   /** Opens the register export: multi-branch firms pick a branch (or all) first. */
   async function openRegister() {
@@ -76,6 +79,12 @@ export default function Payroll() {
     setBusy(true);
     const end = ymd(new Date(parseYmd(month).getFullYear(), parseYmd(month).getMonth(), daysInMonth(month)));
     const { data: existing } = await supabase.from("payroll_runs").select("id").eq("month", month).maybeSingle();
+    // Approved expense claims are paid with this payroll; recalculating first puts last time's claims back in the queue.
+    const claimsOn = hasFeature(firm, "reimbursements");
+    if (claimsOn && existing) await supabase.from("reimbursements").update({ status: "approved", paid_run_id: null }).eq("paid_run_id", existing.id);
+    const { data: claims } = claimsOn
+      ? await supabase.from("reimbursements").select("id, employee_id, amount").eq("status", "approved").is("paid_run_id", null).lte("claim_date", end)
+      : { data: [] as { id: string; employee_id: string; amount: number }[] };
     const [{ data: emps }, { data: att }, { data: hol }, { data: amounts }, { data: loans }, { data: recs }] = await Promise.all([
       supabase.from("employees").select("*").eq("status", "active"),
       supabase.from("attendance").select("*").gte("date", month).lte("date", end),
@@ -97,8 +106,17 @@ export default function Payroll() {
     if (!eligible.length) { setBusy(false); return toast("error", "No active employees for this month."); }
 
     // No payslip for someone with nothing earned this month (e.g. salary not set up yet, or no paid days).
-    const computed = eligible.map((e) => ({ e, s: computeSlip(e, settings, month, (att ?? []).filter((a) => a.employee_id === e.id), hol ?? [], extrasFor(e.id)) }))
-      .filter(({ s }) => s.gross > 0);
+    const computed = eligible.map((e) => {
+      const s = computeSlip(e, settings, month, (att ?? []).filter((a) => a.employee_id === e.id), hol ?? [], extrasFor(e.id));
+      // Reimbursements are paid in full on top of salary; they are not part of PF/ESI/TDS wages (added after those).
+      const mine = (claims ?? []).filter((c) => c.employee_id === e.id);
+      const reimb = Math.round(mine.reduce((t, c) => t + Number(c.amount), 0));
+      if (reimb > 0) {
+        s.earnings.push({ key: "reimb", label: "Reimbursement", amount: reimb, group: "variable" });
+        s.gross += reimb; s.net_pay = Math.max(0, s.gross - s.total_deductions);
+      }
+      return { e, s, claimIds: mine.map((c) => c.id) };
+    }).filter(({ s }) => s.gross > 0);
     if (!computed.length) { setBusy(false); return toast("error", "No one has earnings this month. Check salaries and attendance."); }
     const totals = computed.reduce((t, x) => ({ g: t.g + x.s.gross, n: t.n + x.s.net_pay }), { g: 0, n: 0 });
 
@@ -119,6 +137,11 @@ export default function Payroll() {
     if (recoveries.length) {
       const { error: e3 } = await supabase.from("loan_recoveries").insert(recoveries);
       if (e3) { setBusy(false); return toast("error", e3.message); }
+    }
+    const paidClaims = computed.flatMap((x) => x.claimIds);
+    if (paidClaims.length) {
+      const { error: e4 } = await supabase.from("reimbursements").update({ status: "paid", paid_run_id: r.id }).in("id", paidClaims);
+      if (e4) { setBusy(false); return toast("error", e4.message); }
     }
     setBusy(false);
     toast("ok", `Payroll calculated for ${computed.length} employees`);
@@ -141,6 +164,38 @@ export default function Payroll() {
     a.download = `payroll-${month.slice(0, 7)}.csv`; a.click();
   }
 
+  const tag = () => `${firm?.code ?? "firm"}-${month.slice(0, 7)}`;
+  const guardFinal = () => { if (run?.status !== "finalized") toast("ok", "Tip: finalize payroll first so the file matches the locked payslips."); };
+
+  async function bankFile() {
+    guardFinal();
+    try {
+      const r = await downloadBankFile(slips, `Salary ${monthLabel(month)}`, `Bank-Transfer-${tag()}.xlsx`);
+      toast(r.missing ? "error" : "ok", r.missing ? `Downloaded ${r.count} rows. ${r.missing} have no account number or a wrong IFSC (marked red): fix them in Employees.` : `Bank transfer file downloaded (${r.count} employees)`);
+    } catch (err) { toast("error", (err as Error).message); }
+  }
+  function ecrFile() {
+    guardFinal();
+    const r = buildEcr(slips, Number(settings?.pf_rate) || 12);
+    if (!r.count) return toast("error", r.skipped.length ? `No valid 12-digit UANs. Add UANs in Employees (${r.skipped.length} employees with PF have none).` : "No PF was deducted this month.");
+    downloadBlob(r.text, "text/plain", `ECR-${tag()}.txt`);
+    toast(r.skipped.length ? "error" : "ok", r.skipped.length ? `ECR downloaded for ${r.count}. Skipped ${r.skipped.length} without a 12-digit UAN: ${r.skipped.slice(0, 3).join(", ")}${r.skipped.length > 3 ? "…" : ""}` : `ECR file downloaded (${r.count} members)`);
+  }
+  async function esiFile() {
+    guardFinal();
+    try {
+      const n = await downloadEsi(slips, monthLabel(month), `ESI-${tag()}.xlsx`);
+      toast(n ? "ok" : "error", n ? `ESI file downloaded (${n} employees). Rows without a 10-digit IP number are marked red.` : "No ESI was deducted this month.");
+    } catch (err) { toast("error", (err as Error).message); }
+  }
+  async function tdsRegister(fy: number) {
+    const { data } = await supabase.from("payslips").select("month, employee_id, snapshot, gross, net_pay, payroll_runs!inner(status)").in("month", fyMonths(fy)).eq("payroll_runs.status", "finalized");
+    try {
+      const n = await downloadTdsRegister((data as never) ?? [], fy, firm?.name ?? "", `TDS-Register-${firm?.code}-${fyLabel(fy).replace(/\s/g, "")}.xlsx`);
+      toast(n ? "ok" : "error", n ? `TDS register downloaded (${n} employees)` : `No finalized payroll in ${fyLabel(fy)}.`);
+    } catch (err) { toast("error", (err as Error).message); }
+  }
+
   function shift(n: number) { const d = parseYmd(month); setMonth(ymd(new Date(d.getFullYear(), d.getMonth() + n, 1))); }
 
   const list = useMemo(() => slips.filter((s) => [s.snapshot.employee.full_name, s.snapshot.employee.emp_code].some((v) => v.toLowerCase().includes(q.toLowerCase()))), [slips, q]);
@@ -159,6 +214,7 @@ export default function Payroll() {
             <span className="min-w-[132px] text-center font-medium">{monthLabel(month)}</span>
             <IconButton label="Next month" onClick={() => shift(1)} disabled={month >= firstOfMonth()}><ChevronRight className="size-4" /></IconButton>
           </div>
+          {hasFeature(firm, "tds") && <Button variant="secondary" icon={<FileText className="size-4" />} onClick={() => setTds(currentFy(parseYmd(month)))}>TDS & Form 16</Button>}
           {!finalized && <Button loading={busy} icon={run ? <RotateCcw className="size-4" /> : <Calculator className="size-4" />} onClick={generate}>{run ? "Recalculate" : "Run payroll"}</Button>}
         </>} />
 
@@ -193,7 +249,13 @@ export default function Payroll() {
                 </select>
               </label>
               <Button size="sm" icon={<FileSpreadsheet className="size-4" />} loading={xlsxBusy && !xlsx} onClick={openRegister}>Excel register</Button>
-              <Button size="sm" variant="secondary" icon={<Download className="size-4" />} onClick={exportCsv}>Bank CSV</Button>
+              {hasFeature(firm, "bank_file")
+                ? <Button size="sm" variant="secondary" icon={<Landmark className="size-4" />} onClick={bankFile}>Bank transfer file</Button>
+                : <Button size="sm" variant="secondary" icon={<Download className="size-4" />} onClick={exportCsv}>Bank CSV</Button>}
+              {hasFeature(firm, "statutory") && <>
+                <Button size="sm" variant="secondary" icon={<FileDown className="size-4" />} onClick={ecrFile}>PF ECR</Button>
+                <Button size="sm" variant="secondary" icon={<FileDown className="size-4" />} onClick={esiFile}>ESI file</Button>
+              </>}
               <Button size="sm" variant="secondary" icon={<Printer className="size-4" />} onClick={() => window.open(printUrl(), "_blank")}>Print all slips</Button>
               {finalized
                 ? <Button size="sm" variant="secondary" icon={<Unlock className="size-4" />} onClick={() => setStatus("draft")}>Reopen</Button>
@@ -250,6 +312,23 @@ export default function Payroll() {
       <Modal open={!!preview} onClose={() => setPreview(null)} wide title="Payslip preview" description={preview ? `${preview.snapshot.employee.full_name} · ${monthLabel(month)}` : ""}
         footer={<><Button variant="secondary" onClick={() => setPreview(null)}>Close</Button><Button icon={<Printer className="size-4" />} onClick={() => window.open(printUrl(preview!.employee_id), "_blank")}>Print / Save PDF</Button></>}>
         {preview && firm && settings && <div className="overflow-x-auto"><div className="min-w-[640px]"><Payslip firm={firm} opts={{ ...settings, slip_template: tpl }} month={month} slip={preview.snapshot} /></div></div>}
+      </Modal>
+      <Modal open={tds !== null} onClose={() => setTds(null)} title="TDS & Form 16" description="From finalized payroll for the chosen financial year (April to March)."
+        footer={<Button variant="secondary" onClick={() => setTds(null)}>Close</Button>}>
+        {tds !== null && (
+          <div className="space-y-4">
+            <Field label="Financial year">
+              <select className="input" value={tds} onChange={(e) => setTds(Number(e.target.value))}>
+                {[0, 1, 2, 3].map((i) => { const y = currentFy() - i; return <option key={y} value={y}>{fyLabel(y)}</option>; })}
+              </select>
+            </Field>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <Button variant="secondary" icon={<FileSpreadsheet className="size-4" />} onClick={() => tdsRegister(tds)}>TDS register (Excel)</Button>
+              <Button icon={<Printer className="size-4" />} onClick={() => window.open(`/app/form16/${tds}`, "_blank")}>Form 16 Part B (print)</Button>
+            </div>
+            <p className="text-[12px] text-ink-3">Part A of Form 16 (the TDS certificate with challan details) comes from the TRACES portal. Give employees both parts.</p>
+          </div>
+        )}
       </Modal>
       <Modal open={!!xlsx} onClose={() => setXlsx(null)} title="Download salary register" description={`Excel sheet for ${monthLabel(month)}, one row per employee with a Total row.`}
         footer={<><Button variant="secondary" onClick={() => setXlsx(null)}>Cancel</Button><Button icon={<FileSpreadsheet className="size-4" />} loading={xlsxBusy} onClick={() => downloadRegister(xlsx!)}>Download</Button></>}>

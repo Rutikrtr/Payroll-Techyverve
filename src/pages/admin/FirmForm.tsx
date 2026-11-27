@@ -1,13 +1,14 @@
 import { useRef, type ChangeEvent, type ReactNode } from "react";
 import { Field } from "../../components/ui";
 import type { Firm } from "../../lib/types";
+import { FEATURES } from "../../lib/features";
 
 export type FirmDraft = Partial<Firm>;
 
 export const emptyFirm: FirmDraft = {
   name: "", code: "", multi_branch: false, legal_name: "", industry: "", address: "", city: "", state: "", pincode: "", country: "India",
   gstin: "", pan: "", tan: "", pf_code: "", esi_code: "", contact_name: "", contact_email: "", contact_phone: "",
-  hr_email: "", employee_limit: 50,
+  hr_email: "", employee_limit: 50, features: {},
 };
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -70,6 +71,22 @@ export default function FirmForm({ value, onChange, showHr }: { value: FirmDraft
         <Field label="Contact phone"><input className="input" type="tel" {...f("contact_phone")} /></Field>
         <Field label="Contact email" className="sm:col-span-2"><input className="input" type="email" {...f("contact_email")} /></Field>
       </Section>
+      <fieldset>
+        <legend className="eyebrow mb-3">Features</legend>
+        <p className="-mt-1 mb-3 text-[13px] text-ink-3">Turn on the modules this firm pays for. They can be switched on or off any time.</p>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {FEATURES.map((ft) => {
+            const on = !!value.features?.[ft.key];
+            return (
+              <label key={ft.key} className={`flex cursor-pointer items-start gap-3 rounded-xl p-3.5 ring-1 transition-all ${on ? "bg-wine-50 ring-2 ring-wine-600" : "bg-white ring-line hover:ring-ink-4"}`}>
+                <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-[#8a2546]" checked={on}
+                  onChange={(e) => onChange({ ...value, features: { ...(value.features ?? {}), [ft.key]: e.target.checked } })} />
+                <span><span className="block text-[14px] font-medium">{ft.title}</span><span className="mt-0.5 block text-[12px] text-ink-3">{ft.description}</span></span>
+              </label>
+            );
+          })}
+        </div>
+      </fieldset>
       {showHr && (
         <Section title="HR login (one per firm)">
           <Field label="HR login email *"><input className="input" type="email" required {...f("hr_email")} autoComplete="off" /></Field>

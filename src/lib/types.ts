@@ -11,6 +11,7 @@ export interface Firm {
   gstin: string | null; pan: string | null; tan: string | null; pf_code: string | null; esi_code: string | null;
   contact_name: string | null; contact_email: string | null; contact_phone: string | null;
   hr_email: string; logo_url: string | null; employee_limit: number; status: "active" | "suspended"; created_at: string;
+  features?: import("./features").Features | null;
 }
 
 /**

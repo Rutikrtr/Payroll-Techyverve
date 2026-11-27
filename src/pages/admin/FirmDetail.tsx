@@ -5,6 +5,7 @@ import { supabase, adminFirm } from "../../lib/supabase";
 import type { Firm } from "../../lib/types";
 import { Badge, Button, Field, Modal, PageHeader, Skeleton, useToast } from "../../components/ui";
 import FirmForm, { type FirmDraft } from "./FirmForm";
+import { FEATURES } from "../../lib/features";
 import { dateLabel, money } from "../../lib/format";
 
 type Stat = { firm_id: string; employees: number; present_today: number; last_payroll: string | null; last_net: number | null };
@@ -90,6 +91,7 @@ export default function FirmDetail() {
       <div className="grid gap-4 lg:grid-cols-3">
         <section className="card p-5"><h2 className="eyebrow mb-2">Company</h2><dl className="text-[14px]">
           <Row k="Workspace" v={firm.multi_branch ? "Multi-branch" : "Single branch"} /><Row k="Firm code" v={firm.code} />
+          <Row k="Features" v={FEATURES.filter((ft) => firm.features?.[ft.key]).map((ft) => ft.title).join(", ") || "Core payroll only"} />
           <Row k="Legal name" v={firm.legal_name} /><Row k="Industry" v={firm.industry} />
           <Row k="Address" v={[firm.address, firm.city, firm.state, firm.pincode].filter(Boolean).join(", ")} /><Row k="Country" v={firm.country} />
         </dl></section>

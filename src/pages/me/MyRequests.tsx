@@ -1,0 +1,153 @@
+import { useEffect, useState, type FormEvent } from "react";
+import { CalendarPlus, ReceiptIndianRupee, X } from "lucide-react";
+import { supabase } from "../../lib/supabase";
+import { useAuth } from "../../lib/auth";
+import { hasFeature } from "../../lib/features";
+import { Badge, Button, Empty, Field, Modal, Skeleton, useToast, type Tone } from "../../components/ui";
+import { dateLabel, money, today } from "../../lib/format";
+import type { Employee } from "../../lib/types";
+
+export type LeaveReq = { id: string; from_date: string; to_date: string; kind: "paid" | "unpaid"; reason: string | null; status: string; hr_note: string | null; created_at: string };
+export type Claim = { id: string; claim_date: string; category: string; amount: number; note: string | null; status: string; hr_note: string | null; created_at: string };
+
+export const STATUS_TONE: Record<string, Tone> = { pending: "warn", approved: "ok", paid: "ok", rejected: "bad", cancelled: "neutral" };
+export const statusLabel = (s: string) => ({ pending: "Pending", approved: "Approved", paid: "Paid", rejected: "Rejected", cancelled: "Cancelled" })[s] ?? s;
+export const CLAIM_TYPES = ["Travel", "Fuel", "Food", "Mobile / internet", "Medical", "Office supplies", "Other"];
+const days = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000) + 1;
+
+/** Employee app: apply for leave, submit expense claims, see their status. Only the modules the firm has. */
+export default function MyRequests({ me }: { me: Employee }) {
+  const { firm } = useAuth();
+  const toast = useToast();
+  const leaveOn = hasFeature(firm, "leave"), claimsOn = hasFeature(firm, "reimbursements");
+  const [leaves, setLeaves] = useState<LeaveReq[] | null>(null);
+  const [claims, setClaims] = useState<Claim[] | null>(null);
+  const [leave, setLeave] = useState<{ from: string; to: string; kind: "paid" | "unpaid"; reason: string } | null>(null);
+  const [claim, setClaim] = useState<{ date: string; category: string; amount: string; note: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function load() {
+    const [{ data: l }, { data: c }] = await Promise.all([
+      leaveOn ? supabase.from("leave_requests").select("*").eq("employee_id", me.id).order("from_date", { ascending: false }).limit(50) : Promise.resolve({ data: [] }),
+      claimsOn ? supabase.from("reimbursements").select("*").eq("employee_id", me.id).order("claim_date", { ascending: false }).limit(50) : Promise.resolve({ data: [] }),
+    ]);
+    setLeaves((l as LeaveReq[]) ?? []); setClaims((c as Claim[]) ?? []);
+  }
+  useEffect(() => { load(); }, [me.id, leaveOn, claimsOn]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function applyLeave(e: FormEvent) {
+    e.preventDefault();
+    if (leave!.to < leave!.from) return toast("error", "The end date is before the start date.");
+    setBusy(true);
+    const { error } = await supabase.from("leave_requests").insert({ firm_id: me.firm_id, employee_id: me.id, from_date: leave!.from, to_date: leave!.to, kind: leave!.kind, reason: leave!.reason.trim() || null });
+    setBusy(false);
+    if (error) return toast("error", error.message);
+    toast("ok", "Leave request sent to HR"); setLeave(null); load();
+  }
+
+  async function submitClaim(e: FormEvent) {
+    e.preventDefault(); setBusy(true);
+    const { error } = await supabase.from("reimbursements").insert({ firm_id: me.firm_id, employee_id: me.id, claim_date: claim!.date, category: claim!.category, amount: Number(claim!.amount), note: claim!.note.trim() || null });
+    setBusy(false);
+    if (error) return toast("error", error.message);
+    toast("ok", "Claim sent to HR"); setClaim(null); load();
+  }
+
+  async function cancel(table: "leave_requests" | "reimbursements", id: string) {
+    const { error } = await supabase.from(table).update({ status: "cancelled" }).eq("id", id);
+    if (error) return toast("error", error.message);
+    toast("ok", "Request cancelled"); load();
+  }
+
+  if (!leaveOn && !claimsOn) return <div className="card"><Empty icon={<CalendarPlus className="size-6" />} title="Not available" body="Your company has not turned on leave or expense requests." /></div>;
+
+  return (
+    <div className="space-y-4">
+      <div className="grid gap-3 sm:grid-cols-2">
+        {leaveOn && <Button icon={<CalendarPlus className="size-4" />} onClick={() => setLeave({ from: today(), to: today(), kind: "paid", reason: "" })}>Apply for leave</Button>}
+        {claimsOn && <Button variant="secondary" icon={<ReceiptIndianRupee className="size-4" />} onClick={() => setClaim({ date: today(), category: "Travel", amount: "", note: "" })}>Submit expense claim</Button>}
+      </div>
+
+      {leaveOn && (
+        <section className="card overflow-hidden">
+          <h2 className="border-b border-line px-5 py-3.5 text-[15px] font-medium">My leave requests</h2>
+          {leaves === null ? <Skeleton className="m-4 h-20" /> : leaves.length === 0 ? <p className="p-5 text-[13px] text-ink-3">No leave requests yet.</p> : (
+            <ul className="divide-y divide-line">
+              {leaves.map((l) => (
+                <li key={l.id} className="flex items-start justify-between gap-3 px-5 py-3">
+                  <div className="min-w-0">
+                    <div className="font-medium">{dateLabel(l.from_date)}{l.to_date !== l.from_date && ` – ${dateLabel(l.to_date)}`} <span className="text-[12px] text-ink-3">· {days(l.from_date, l.to_date)} day{days(l.from_date, l.to_date) > 1 ? "s" : ""} · {l.kind === "paid" ? "Paid" : "Unpaid"}</span></div>
+                    {l.reason && <div className="truncate text-[13px] text-ink-3">{l.reason}</div>}
+                    {l.hr_note && <div className="text-[12px] text-ink-2">HR: {l.hr_note}</div>}
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <Badge tone={STATUS_TONE[l.status]}>{statusLabel(l.status)}</Badge>
+                    {l.status === "pending" && <button type="button" aria-label="Cancel request" className="cursor-pointer text-ink-4 hover:text-bad" onClick={() => cancel("leave_requests", l.id)}><X className="size-4" /></button>}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
+      {claimsOn && (
+        <section className="card overflow-hidden">
+          <h2 className="border-b border-line px-5 py-3.5 text-[15px] font-medium">My expense claims</h2>
+          {claims === null ? <Skeleton className="m-4 h-20" /> : claims.length === 0 ? <p className="p-5 text-[13px] text-ink-3">No claims yet.</p> : (
+            <ul className="divide-y divide-line">
+              {claims.map((c) => (
+                <li key={c.id} className="flex items-start justify-between gap-3 px-5 py-3">
+                  <div className="min-w-0">
+                    <div className="font-medium">{c.category} <span className="num">· {money(Number(c.amount))}</span></div>
+                    <div className="truncate text-[13px] text-ink-3">{dateLabel(c.claim_date)}{c.note ? ` · ${c.note}` : ""}</div>
+                    {c.status === "paid" && <div className="text-[12px] text-ok">Paid with salary</div>}
+                    {c.hr_note && <div className="text-[12px] text-ink-2">HR: {c.hr_note}</div>}
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <Badge tone={STATUS_TONE[c.status]}>{statusLabel(c.status)}</Badge>
+                    {c.status === "pending" && <button type="button" aria-label="Cancel claim" className="cursor-pointer text-ink-4 hover:text-bad" onClick={() => cancel("reimbursements", c.id)}><X className="size-4" /></button>}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
+      <Modal open={!!leave} onClose={() => setLeave(null)} title="Apply for leave" description="HR will approve or reject it. Approved leave is marked in your attendance."
+        footer={<><Button variant="secondary" onClick={() => setLeave(null)}>Cancel</Button><Button type="submit" form="leave-form" loading={busy}>Send request</Button></>}>
+        {leave && (
+          <form id="leave-form" onSubmit={applyLeave} className="space-y-4">
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="From *"><input className="input" type="date" required value={leave.from} onChange={(e) => setLeave({ ...leave, from: e.target.value, to: leave.to < e.target.value ? e.target.value : leave.to })} /></Field>
+              <Field label="To *"><input className="input" type="date" required min={leave.from} value={leave.to} onChange={(e) => setLeave({ ...leave, to: e.target.value })} /></Field>
+            </div>
+            <Field label="Type">
+              <select className="input" value={leave.kind} onChange={(e) => setLeave({ ...leave, kind: e.target.value as "paid" | "unpaid" })}>
+                <option value="paid">Paid leave</option><option value="unpaid">Unpaid leave (salary cut)</option>
+              </select>
+            </Field>
+            <Field label="Reason"><textarea className="input min-h-[72px] py-2" maxLength={300} value={leave.reason} onChange={(e) => setLeave({ ...leave, reason: e.target.value })} /></Field>
+          </form>
+        )}
+      </Modal>
+
+      <Modal open={!!claim} onClose={() => setClaim(null)} title="Submit expense claim" description="Approved claims are added to your next salary."
+        footer={<><Button variant="secondary" onClick={() => setClaim(null)}>Cancel</Button><Button type="submit" form="claim-form" loading={busy}>Send claim</Button></>}>
+        {claim && (
+          <form id="claim-form" onSubmit={submitClaim} className="space-y-4">
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Date *"><input className="input" type="date" required max={today()} value={claim.date} onChange={(e) => setClaim({ ...claim, date: e.target.value })} /></Field>
+              <Field label="Amount (₹) *"><input className="input num" type="number" required min={1} max={1000000} step="0.01" inputMode="decimal" value={claim.amount} onChange={(e) => setClaim({ ...claim, amount: e.target.value })} /></Field>
+            </div>
+            <Field label="Type">
+              <select className="input" value={claim.category} onChange={(e) => setClaim({ ...claim, category: e.target.value })}>{CLAIM_TYPES.map((t) => <option key={t}>{t}</option>)}</select>
+            </Field>
+            <Field label="Details"><textarea className="input min-h-[72px] py-2" maxLength={300} value={claim.note} onChange={(e) => setClaim({ ...claim, note: e.target.value })} placeholder="e.g. Bus fare to Parner branch" /></Field>
+          </form>
+        )}
+      </Modal>
+    </div>
+  );
+}

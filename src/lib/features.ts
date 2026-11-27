@@ -1,0 +1,13 @@
+/** Optional modules the super admin switches on per firm (stored in firms.features). */
+export type FeatureKey = "leave" | "reimbursements" | "statutory" | "bank_file" | "tds";
+export type Features = Partial<Record<FeatureKey, boolean>>;
+
+export const FEATURES: { key: FeatureKey; title: string; description: string }[] = [
+  { key: "leave", title: "Leave applications & approvals", description: "Employees apply from the app; HR approves and it is marked in attendance." },
+  { key: "reimbursements", title: "Reimbursements & expenses", description: "Employees submit claims; approved claims are paid with the next salary." },
+  { key: "statutory", title: "PF ECR & ESI return files", description: "Download the EPFO ECR text file and the ESIC monthly contribution sheet." },
+  { key: "bank_file", title: "Bank salary-transfer file", description: "Excel file with account, IFSC and net pay for bulk salary upload." },
+  { key: "tds", title: "Form 16 & TDS register", description: "Yearly TDS register and Form 16 (Part B) salary statements." },
+];
+
+export const hasFeature = (firm: { features?: Features | null } | null | undefined, key: FeatureKey) => !!firm?.features?.[key];

@@ -20,6 +20,8 @@ const HrDashboard = lazy(() => import("./pages/hr/Dashboard"));
 const HrAttendance = lazy(() => import("./pages/hr/Attendance"));
 const HrEmployees = lazy(() => import("./pages/hr/Employees"));
 const HrBranches = lazy(() => import("./pages/hr/Branches"));
+const HrRequests = lazy(() => import("./pages/hr/Requests"));
+const HrForm16 = lazy(() => import("./pages/hr/Form16"));
 const HrEmployeeProfile = lazy(() => import("./pages/hr/EmployeeProfile"));
 const HrPayroll = lazy(() => import("./pages/hr/Payroll"));
 const HrSettings = lazy(() => import("./pages/hr/Settings"));
@@ -80,10 +82,12 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
                 <Route path="/app/employees" element={<HrEmployees />} />
                 <Route path="/app/employees/:id" element={<HrEmployeeProfile />} />
                 <Route path="/app/branches" element={<HrBranches />} />
+                <Route path="/app/requests" element={<HrRequests />} />
                 <Route path="/app/payroll" element={<HrPayroll />} />
                 <Route path="/app/settings" element={<HrSettings />} />
               </Route>
               <Route path="/app/slips/:runId" element={<Gate roles={["hr"]}><SlipPrint /></Gate>} />
+              <Route path="/app/form16/:fy" element={<Gate roles={["hr"]}><HrForm16 /></Gate>} />
               <Route path="/branch" element={<Gate roles={["branch"]}><BranchHome /></Gate>} />
               <Route path="/me" element={<Gate roles={["employee"]}><MeHome /></Gate>} />
               <Route path="/me/slips/:runId" element={<Gate roles={["employee"]}><SlipPrint /></Gate>} />

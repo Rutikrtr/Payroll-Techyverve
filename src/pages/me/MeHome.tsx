@@ -8,13 +8,15 @@ import InstallApp from "../../components/InstallApp";
 import { isStandalone } from "../../lib/install";
 import Payslip from "../../components/Payslip";
 import Holidays, { UpcomingHolidays } from "./Holidays";
+import MyRequests from "./MyRequests";
+import { hasFeature } from "../../lib/features";
 import { Badge, Button, cx, Empty, IconButton, Skeleton, Tabs } from "../../components/ui";
 import { STATUS, useSettings } from "../../lib/hooks";
 import { dayKind } from "../../lib/payroll";
 import { daysInMonth, firstOfMonth, money, monthLabel, parseYmd, today, ymd } from "../../lib/format";
 import type { Attendance, Employee, Holiday, Payslip as Slip } from "../../lib/types";
 
-type Tab = "today" | "attendance" | "holidays" | "payslips";
+type Tab = "today" | "attendance" | "holidays" | "payslips" | "requests";
 
 const t12 = (t: string | null) => {
   if (!t) return "—";
@@ -23,10 +25,11 @@ const t12 = (t: string | null) => {
 };
 
 export default function MeHome() {
-  const { profile } = useAuth();
+  const { profile, firm } = useAuth();
+  const requestsOn = hasFeature(firm, "leave") || hasFeature(firm, "reimbursements");
   // Tab lives in the URL so the bottom tab bar (phones) and the top tabs (desktop) stay in sync.
   const [params, setParams] = useSearchParams();
-  const tab: Tab = (["today", "attendance", "holidays", "payslips"] as const).find((t) => t === params.get("tab")) ?? "today";
+  const tab: Tab = (["today", "attendance", "holidays", "payslips", ...(requestsOn ? ["requests"] as const : [])] as const).find((t) => t === params.get("tab")) ?? "today";
   const setTab = (t: Tab) => setParams({ tab: t }, { replace: true });
   const [me, setMe] = useState<(Employee & { branches: { name: string } | null }) | null>(null);
 
@@ -41,13 +44,14 @@ export default function MeHome() {
           <h1 className="text-[24px] font-medium tracking-[-0.02em]">Hi, {me.full_name.split(" ")[0]}</h1>
           <p className="text-ink-3">{me.emp_code}{me.designation ? ` · ${me.designation}` : ""} · {me.branches?.name} branch</p>
         </div>
-        {tab !== "today" && <h1 className="mb-4 text-[24px] font-medium tracking-[-0.02em] sm:hidden">{tab === "attendance" ? "My attendance" : tab === "holidays" ? "Holidays" : "Payslips"}</h1>}
-        <div className="hidden sm:block"><Tabs value={tab} onChange={setTab} items={[{ value: "today", label: "Today" }, { value: "attendance", label: "My attendance" }, { value: "holidays", label: "Holidays" }, { value: "payslips", label: "Payslips" }]} /></div>
+        {tab !== "today" && <h1 className="mb-4 text-[24px] font-medium tracking-[-0.02em] sm:hidden">{tab === "attendance" ? "My attendance" : tab === "holidays" ? "Holidays" : tab === "requests" ? "Leave & claims" : "Payslips"}</h1>}
+        <div className="hidden sm:block"><Tabs value={tab} onChange={setTab} items={[{ value: "today", label: "Today" }, { value: "attendance", label: "My attendance" }, { value: "holidays", label: "Holidays" }, { value: "payslips", label: "Payslips" }, ...(requestsOn ? [{ value: "requests" as Tab, label: "Leave & claims" }] : [])]} /></div>
         <div className="sm:mt-5">
-          {tab === "today" && <><Today me={me} /><div className="mt-4"><UpcomingHolidays /></div>{!isStandalone() && <div className="mt-4"><InstallApp /></div>}</>}
+          {tab === "today" && <><Today me={me} />{requestsOn && <Link to="/me?tab=requests" className="card mt-4 flex items-center justify-between p-4 text-[14px] font-medium hover:ring-1 hover:ring-wine-300"><span>{hasFeature(firm, "leave") && hasFeature(firm, "reimbursements") ? "Apply for leave or submit a claim" : hasFeature(firm, "leave") ? "Apply for leave" : "Submit an expense claim"}</span><span className="text-wine-700">Open →</span></Link>}<div className="mt-4"><UpcomingHolidays /></div>{!isStandalone() && <div className="mt-4"><InstallApp /></div>}</>}
           {tab === "attendance" && <MyAttendance me={me} />}
           {tab === "holidays" && <Holidays />}
           {tab === "payslips" && <MyPayslips me={me} />}
+          {tab === "requests" && <MyRequests me={me} />}
         </div>
       </>)}
     </PortalLayout>
