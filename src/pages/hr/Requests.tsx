@@ -94,7 +94,7 @@ export default function Requests() {
               <tbody>{leaveList.map((l) => (
                 <tr key={l.id} className="hover:bg-canvas/60">
                   <td className="td">{who(l.employees)}</td>
-                  <td className="td whitespace-nowrap"><div>{dateLabel(l.from_date)}{l.to_date !== l.from_date && ` – ${dateLabel(l.to_date)}`}</div><div className="text-[12px] text-ink-3">{days(l.from_date, l.to_date)} day{days(l.from_date, l.to_date) > 1 ? "s" : ""}</div></td>
+                  <td className="td whitespace-nowrap"><div>{dateLabel(l.from_date)}{l.to_date !== l.from_date && ` – ${dateLabel(l.to_date)}`}</div><div className="text-[12px] text-ink-3">{l.half_day ? "Half day" : `${days(l.from_date, l.to_date)} day${days(l.from_date, l.to_date) > 1 ? "s" : ""}`}</div></td>
                   <td className="td">{l.kind === "paid" ? "Paid" : "Unpaid"}</td>
                   <td className="td max-w-[220px]"><div className="truncate text-[13px] text-ink-2">{l.reason || "—"}</div>{l.hr_note && <div className="truncate text-[12px] text-ink-3">HR: {l.hr_note}</div>}</td>
                   <td className="td"><Badge tone={STATUS_TONE[l.status]}>{statusLabel(l.status)}</Badge></td>

@@ -7,7 +7,7 @@ import { Badge, Button, Empty, Field, Modal, Skeleton, useToast, type Tone } fro
 import { dateLabel, money, today } from "../../lib/format";
 import type { Employee } from "../../lib/types";
 
-export type LeaveReq = { id: string; from_date: string; to_date: string; kind: "paid" | "unpaid"; reason: string | null; status: string; hr_note: string | null; created_at: string };
+export type LeaveReq = { id: string; from_date: string; to_date: string; kind: "paid" | "unpaid"; half_day?: boolean; reason: string | null; status: string; hr_note: string | null; created_at: string };
 export type Claim = { id: string; claim_date: string; category: string; amount: number; note: string | null; status: string; hr_note: string | null; created_at: string };
 
 export const STATUS_TONE: Record<string, Tone> = { pending: "warn", approved: "ok", paid: "ok", rejected: "bad", cancelled: "neutral" };
@@ -22,7 +22,7 @@ export default function MyRequests({ me }: { me: Employee }) {
   const leaveOn = hasFeature(firm, "leave"), claimsOn = hasFeature(firm, "reimbursements");
   const [leaves, setLeaves] = useState<LeaveReq[] | null>(null);
   const [claims, setClaims] = useState<Claim[] | null>(null);
-  const [leave, setLeave] = useState<{ from: string; to: string; kind: "paid" | "unpaid"; reason: string } | null>(null);
+  const [leave, setLeave] = useState<{ from: string; to: string; kind: "paid" | "unpaid"; half: boolean; reason: string } | null>(null);
   const [claim, setClaim] = useState<{ date: string; category: string; amount: string; note: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -39,7 +39,7 @@ export default function MyRequests({ me }: { me: Employee }) {
     e.preventDefault();
     if (leave!.to < leave!.from) return toast("error", "The end date is before the start date.");
     setBusy(true);
-    const { error } = await supabase.from("leave_requests").insert({ firm_id: me.firm_id, employee_id: me.id, from_date: leave!.from, to_date: leave!.to, kind: leave!.kind, reason: leave!.reason.trim() || null });
+    const { error } = await supabase.from("leave_requests").insert({ firm_id: me.firm_id, employee_id: me.id, from_date: leave!.from, to_date: leave!.to, kind: leave!.kind, half_day: leave!.half && leave!.from === leave!.to, reason: leave!.reason.trim() || null });
     setBusy(false);
     if (error) return toast("error", error.message);
     toast("ok", "Leave request sent to HR"); setLeave(null); load();
@@ -64,7 +64,7 @@ export default function MyRequests({ me }: { me: Employee }) {
   return (
     <div className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-2">
-        {leaveOn && <Button icon={<CalendarPlus className="size-4" />} onClick={() => setLeave({ from: today(), to: today(), kind: "paid", reason: "" })}>Apply for leave</Button>}
+        {leaveOn && <Button icon={<CalendarPlus className="size-4" />} onClick={() => setLeave({ from: today(), to: today(), kind: "paid", half: false, reason: "" })}>Apply for leave</Button>}
         {claimsOn && <Button variant="secondary" icon={<ReceiptIndianRupee className="size-4" />} onClick={() => setClaim({ date: today(), category: "Travel", amount: "", note: "" })}>Submit expense claim</Button>}
       </div>
 
@@ -76,7 +76,7 @@ export default function MyRequests({ me }: { me: Employee }) {
               {leaves.map((l) => (
                 <li key={l.id} className="flex items-start justify-between gap-3 px-5 py-3">
                   <div className="min-w-0">
-                    <div className="font-medium">{dateLabel(l.from_date)}{l.to_date !== l.from_date && ` – ${dateLabel(l.to_date)}`} <span className="text-[12px] text-ink-3">· {days(l.from_date, l.to_date)} day{days(l.from_date, l.to_date) > 1 ? "s" : ""} · {l.kind === "paid" ? "Paid" : "Unpaid"}</span></div>
+                    <div className="font-medium">{dateLabel(l.from_date)}{l.to_date !== l.from_date && ` – ${dateLabel(l.to_date)}`} <span className="text-[12px] text-ink-3">· {l.half_day ? "Half day" : `${days(l.from_date, l.to_date)} day${days(l.from_date, l.to_date) > 1 ? "s" : ""}`} · {l.kind === "paid" ? "Paid" : "Unpaid"}</span></div>
                     {l.reason && <div className="truncate text-[13px] text-ink-3">{l.reason}</div>}
                     {l.hr_note && <div className="text-[12px] text-ink-2">HR: {l.hr_note}</div>}
                   </div>
@@ -120,12 +120,16 @@ export default function MyRequests({ me }: { me: Employee }) {
         {leave && (
           <form id="leave-form" onSubmit={applyLeave} className="space-y-4">
             <div className="grid grid-cols-2 gap-3">
-              <Field label="From *"><input className="input" type="date" required value={leave.from} onChange={(e) => setLeave({ ...leave, from: e.target.value, to: leave.to < e.target.value ? e.target.value : leave.to })} /></Field>
-              <Field label="To *"><input className="input" type="date" required min={leave.from} value={leave.to} onChange={(e) => setLeave({ ...leave, to: e.target.value })} /></Field>
+              <Field label="From *"><input className="input" type="date" required value={leave.from} onChange={(e) => setLeave({ ...leave, from: e.target.value, to: leave.half || leave.to < e.target.value ? e.target.value : leave.to })} /></Field>
+              <Field label="To *"><input className="input" type="date" required min={leave.from} disabled={leave.half} value={leave.to} onChange={(e) => setLeave({ ...leave, to: e.target.value })} /></Field>
             </div>
+            <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-line px-3 py-2.5">
+              <input type="checkbox" className="size-4 accent-[#8a2546]" checked={leave.half} onChange={(e) => setLeave({ ...leave, half: e.target.checked, to: e.target.checked ? leave.from : leave.to })} />
+              <span><span className="block text-[14px] font-medium">Half day</span><span className="block text-[12px] text-ink-3">Leave for half of one day (the other half you work)</span></span>
+            </label>
             <Field label="Type">
               <select className="input" value={leave.kind} onChange={(e) => setLeave({ ...leave, kind: e.target.value as "paid" | "unpaid" })}>
-                <option value="paid">Paid leave</option><option value="unpaid">Unpaid leave (salary cut)</option>
+                <option value="paid">Paid leave</option><option value="unpaid">{leave.half ? "Unpaid (half day salary cut)" : "Unpaid leave (salary cut)"}</option>
               </select>
             </Field>
             <Field label="Reason"><textarea className="input min-h-[72px] py-2" maxLength={300} value={leave.reason} onChange={(e) => setLeave({ ...leave, reason: e.target.value })} /></Field>
