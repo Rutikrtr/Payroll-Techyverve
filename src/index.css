@@ -85,3 +85,6 @@ html[data-theme="dark"] [class*="ring-emerald-200"], html[data-theme="dark"] [cl
   .slip-page:last-child { break-after: auto; }
 }
 html[data-theme="dark"] .th { background-color: #1a1417; }
+@keyframes sheet-up { from { transform: translateY(40px); opacity: .4; } to { transform: none; opacity: 1; } }
+.animate-sheet { animation: sheet-up .24s cubic-bezier(.2,.8,.2,1); }
+@media (max-width: 639px) { .modal-foot > * { flex: 1 1 0; } }

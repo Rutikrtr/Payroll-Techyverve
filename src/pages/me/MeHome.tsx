@@ -1,16 +1,16 @@
-import { useEffect, useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
-import { CalendarCheck, CalendarDays, ChevronLeft, ChevronRight, ClipboardList, FileText, LogIn, LogOut, Printer, ScanLine } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useSearchParams } from "react-router-dom";
+import { ChevronLeft, ChevronRight, FileText, LogIn, LogOut, Minus, Plus, Printer } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import { useAuth } from "../../lib/auth";
 import PortalLayout from "../../components/PortalLayout";
 import InstallApp from "../../components/InstallApp";
 import { isStandalone } from "../../lib/install";
 import Payslip from "../../components/Payslip";
-import Holidays, { UpcomingHolidays } from "./Holidays";
+import Holidays from "./Holidays";
 import MyRequests from "./MyRequests";
 import { hasFeature } from "../../lib/features";
-import { Badge, Button, cx, Empty, IconButton, Skeleton, Tabs } from "../../components/ui";
+import { Badge, Button, cx, Empty, Skeleton, Tabs } from "../../components/ui";
 import { STATUS, useSettings } from "../../lib/hooks";
 import { dayKind } from "../../lib/payroll";
 import { daysInMonth, firstOfMonth, money, monthLabel, parseYmd, today, ymd } from "../../lib/format";
@@ -48,7 +48,7 @@ export default function MeHome() {
         {tab !== "today" && <h1 className="mb-4 text-[24px] font-medium tracking-[-0.02em] sm:hidden">{tab === "attendance" ? "My attendance" : tab === "holidays" ? "Holidays" : tab === "requests" ? "Leave & claims" : "Payslips"}</h1>}
         <div className="hidden sm:block"><Tabs value={tab} onChange={setTab} items={[{ value: "today", label: "Today" }, { value: "attendance", label: "My attendance" }, { value: "holidays", label: "Holidays" }, { value: "payslips", label: "Payslips" }, ...(requestsOn ? [{ value: "requests" as Tab, label: "Leave & claims" }] : [])]} /></div>
         <div className="sm:mt-5">
-          {tab === "today" && <><Today me={me} /><QuickActions requestsOn={requestsOn} leaveLabel={hasFeature(firm, "leave") ? "Leave & claims" : "Expense claims"} /><div className="mt-4"><UpcomingHolidays /></div>{!isStandalone() && <div className="mt-4"><InstallApp /></div>}</>}
+          {tab === "today" && <><Today me={me} />{!isStandalone() && <div className="mt-4"><InstallApp /></div>}</>}
           {tab === "attendance" && <MyAttendance me={me} />}
           {tab === "holidays" && <Holidays />}
           {tab === "payslips" && <MyPayslips me={me} />}
@@ -119,11 +119,9 @@ function Today({ me }: { me: Employee }) {
           </div>
 
           {blocked ? <p className="mt-5 text-[13px] text-white/75">HR has marked today. Contact HR if this is wrong.</p>
-            : step !== "done" ? (
-              <Link to="/scan" className="mt-6 flex items-center justify-center gap-2 rounded-2xl bg-[#fffafb] py-3.5 text-[15px] font-semibold text-[#5e1630] shadow-[0_8px_20px_-8px_rgba(0,0,0,.5)] transition-transform active:scale-[.98]">
-                <ScanLine className="size-5" />{step === "in" ? "Scan to check in" : "Scan to check out"}
-              </Link>
-            ) : <p className="mt-5 text-[13px] text-white/75">See you tomorrow.</p>}
+            : step === "in" ? <p className="mt-5 text-[13px] text-white/75">Tap the scan button below to check in.</p>
+            : step === "out" ? <p className="mt-5 text-[13px] text-white/75">Tap the scan button below when you leave.</p>
+            : <p className="mt-5 text-[13px] text-white/75">See you tomorrow.</p>}
         </div>
       </section>
       <section className="grid grid-cols-2 gap-3">
@@ -134,33 +132,36 @@ function Today({ me }: { me: Employee }) {
   );
 }
 
-function QuickActions({ requestsOn, leaveLabel }: { requestsOn: boolean; leaveLabel: string }) {
-  const tiles = [
-    { to: "/me?tab=attendance", label: "My attendance", sub: "Month calendar", icon: <CalendarCheck className="size-5" /> },
-    { to: "/me?tab=payslips", label: "Payslips", sub: "Download PDF", icon: <FileText className="size-5" /> },
-    ...(requestsOn ? [{ to: "/me?tab=requests", label: leaveLabel, sub: "Apply or track", icon: <ClipboardList className="size-5" /> }] : []),
-    { to: "/me?tab=holidays", label: "Holidays", sub: "This year", icon: <CalendarDays className="size-5" /> },
-  ];
-  return (
-    <section className="mt-6">
-      <h2 className="mb-3 text-[16px] font-medium">Quick actions</h2>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {tiles.map((t) => (
-          <Link key={t.to} to={t.to} replace className="card group flex min-h-[112px] flex-col justify-between rounded-[22px] p-4 transition-transform active:scale-[.98]">
-            <span className="flex size-10 items-center justify-center rounded-2xl bg-wine-50 text-wine-700">{t.icon}</span>
-            <span><span className="block text-[15px] font-medium leading-tight text-ink">{t.label}</span><span className="block text-[12px] text-ink-3">{t.sub}</span></span>
-          </Link>
-        ))}
-      </div>
-    </section>
-  );
-}
+const WEEK = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+type CellKind = "present" | "half_day" | "paid_leave" | "unpaid_leave" | "absent" | "holiday" | "week_off" | "unmarked" | "future" | "before";
+const CELL: Record<CellKind, string> = {
+  present: "bg-gradient-to-b from-wine-600 to-wine-800 text-[#fff8fa] shadow-[inset_0_1px_0_rgba(255,255,255,.2)]",
+  half_day: "bg-[linear-gradient(135deg,#8a2546_0_50%,rgb(var(--ink)/.08)_50%_100%)] text-ink",
+  paid_leave: "bg-[#5b5ff0] text-[#fff8fa]",
+  unpaid_leave: "bg-[#5b5ff0]/25 text-ink ring-1 ring-inset ring-[#5b5ff0]/60",
+  absent: "bg-transparent text-ink ring-[1.5px] ring-inset ring-[#e0567a]",
+  holiday: "bg-[#e8b04b]/20 text-ink ring-1 ring-inset ring-[#e8b04b]/60",
+  week_off: "bg-ink/[.03] text-ink-4",
+  unmarked: "bg-ink/[.06] text-ink-2",
+  future: "bg-ink/[.03] text-ink-4",
+  before: "bg-transparent text-ink-4",
+};
+const LEGEND: { k: CellKind; label: string; dot: string }[] = [
+  { k: "present", label: "Present", dot: "bg-wine-700" },
+  { k: "half_day", label: "Half day", dot: "bg-[linear-gradient(135deg,#8a2546_50%,#d6cad0_50%)]" },
+  { k: "paid_leave", label: "Leave", dot: "bg-[#5b5ff0]" },
+  { k: "absent", label: "Absent", dot: "ring-[1.5px] ring-inset ring-[#e0567a]" },
+  { k: "holiday", label: "Holiday", dot: "bg-[#e8b04b]" },
+];
+const statusName = (k: CellKind) => (STATUS as Record<string, { label: string }>)[k]?.label ?? "";
 
+/** Month calendar: each day coloured by its attendance, holidays marked; tap a day for details. */
 function MyAttendance({ me }: { me: Employee }) {
   const { settings } = useSettings();
   const [month, setMonth] = useState(firstOfMonth());
   const [rows, setRows] = useState<Attendance[] | null>(null);
   const [hols, setHols] = useState<Holiday[]>([]);
+  const [pick, setPick] = useState<string>(today());
   const end = ymd(new Date(parseYmd(month).getFullYear(), parseYmd(month).getMonth(), daysInMonth(month)));
 
   useEffect(() => {
@@ -169,50 +170,96 @@ function MyAttendance({ me }: { me: Employee }) {
     supabase.from("holidays").select("*").gte("date", month).lte("date", end).then(({ data }) => setHols(data ?? []));
   }, [me.id, month, end]);
 
+  const t = today();
   const days = useMemo(() => {
     if (!settings || !rows) return [];
     const map = new Map(rows.map((r) => [r.date, r]));
     const hset = new Set(hols.map((h) => h.date));
-    const t = today();
-    return Array.from({ length: daysInMonth(month) }, (_, i) => ymd(new Date(parseYmd(month).getFullYear(), parseYmd(month).getMonth(), i + 1)))
-      .filter((d) => d <= t && (!me.date_of_joining || d >= me.date_of_joining))
-      .map((d) => ({ d, row: map.get(d), kind: dayKind(d, settings, hset), holiday: hols.find((h) => h.date === d)?.name }));
-  }, [settings, rows, hols, month, me.date_of_joining]);
+    return Array.from({ length: daysInMonth(month) }, (_, i) => {
+      const d = ymd(new Date(parseYmd(month).getFullYear(), parseYmd(month).getMonth(), i + 1));
+      const row = map.get(d);
+      const k = dayKind(d, settings, hset);
+      const kind: CellKind = me.date_of_joining && d < me.date_of_joining ? "before"
+        : row && row.status !== "holiday" && row.status !== "week_off" ? (row.status as CellKind)
+        : k === "holiday" ? "holiday" : k === "week_off" ? "week_off" : d > t ? "future" : "unmarked";
+      return { d, row, kind, holiday: hols.find((h) => h.date === d)?.name };
+    });
+  }, [settings, rows, hols, month, me.date_of_joining, t]);
 
-  const c = (s: string[]) => days.filter((x) => x.row && s.includes(x.row.status)).length;
+  const count = (k: CellKind[]) => days.filter((x) => k.includes(x.kind)).length;
   const late = days.filter((x) => x.row?.is_late).length;
-  function shift(n: number) { const d = parseYmd(month); setMonth(ymd(new Date(d.getFullYear(), d.getMonth() + n, 1))); }
+  const lead = (parseYmd(month).getDay() + 6) % 7; // weeks start on Monday
+  const sel = days.find((x) => x.d === pick);
+  const offs = new Set((settings?.weekly_offs ?? [0]).map((x) => (x + 6) % 7));
+  function shift(n: number) {
+    const d = parseYmd(month);
+    const m = ymd(new Date(d.getFullYear(), d.getMonth() + n, 1));
+    setMonth(m); setPick(m === firstOfMonth() ? t : m);
+  }
+  const roundBtn = "flex size-11 cursor-pointer items-center justify-center rounded-full ring-1 ring-line transition-colors hover:bg-ink/5 active:scale-95 disabled:cursor-not-allowed disabled:opacity-30";
 
   return (
     <div className="space-y-4">
-      <div className="card flex items-center justify-between p-3">
-        <IconButton label="Previous month" onClick={() => shift(-1)}><ChevronLeft className="size-4" /></IconButton>
-        <div className="font-medium">{monthLabel(month)}</div>
-        <IconButton label="Next month" disabled={month >= firstOfMonth()} onClick={() => shift(1)}><ChevronRight className="size-4" /></IconButton>
-      </div>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-        {[["Present", c(["present"]), "text-ok"], ["Half day", c(["half_day"]), "text-warn"], ["Leave", c(["paid_leave", "unpaid_leave"]), "text-iris"],
-          ["Absent", c(["absent"]), "text-bad"], ["Late", late, "text-warn"]].map(([k, v, cl]) => (
-          <div key={k as string} className="card p-4"><div className="text-[12px] text-ink-3">{k}</div><div className={cx("num mt-1 font-display text-[24px] font-medium", cl as string)}>{v}</div></div>
-        ))}
-      </div>
-      <section className="card overflow-hidden">
-        {rows === null || !settings ? <Skeleton className="m-4 h-40" /> : days.length === 0 ? <Empty icon={<CalendarCheck className="size-6" />} title="Nothing yet" body="No working days in this month so far." /> : (
-          <ul className="divide-y divide-line">
-            {[...days].reverse().map(({ d, row, kind, holiday }) => {
-              const label = row ? STATUS[row.status] : kind === "working" ? null : STATUS[kind];
+      <section className="card rounded-[28px] p-4 sm:p-6">
+        <div className="flex items-center justify-between px-1">
+          <div>
+            <h2 className="text-[30px] font-medium leading-none tracking-[-0.03em]">{parseYmd(month).toLocaleDateString("en-IN", { month: "long" })}</h2>
+            <div className="num mt-1.5 text-[13px] text-ink-3">{parseYmd(month).getFullYear()}</div>
+          </div>
+          <div className="flex gap-2">
+            <button type="button" aria-label="Previous month" onClick={() => shift(-1)} className={roundBtn}><ChevronLeft className="size-5" /></button>
+            <button type="button" aria-label="Next month" disabled={month >= firstOfMonth()} onClick={() => shift(1)} className={roundBtn}><ChevronRight className="size-5" /></button>
+          </div>
+        </div>
+
+        <div className="mt-5 grid grid-cols-7 gap-1.5 sm:gap-2">
+          {WEEK.map((w, i) => <div key={w} className={cx("pb-1 text-center text-[12px] font-medium", offs.has(i) ? "text-wine-600" : "text-ink-3")}>{w}</div>)}
+          {rows === null || !settings ? Array.from({ length: 35 }, (_, i) => <div key={i} className="skeleton aspect-square !rounded-2xl" />) : <>
+            {Array.from({ length: lead }, (_, i) => <div key={`l${i}`} aria-hidden />)}
+            {days.map(({ d, row, kind, holiday }) => {
+              const on = pick === d;
+              const what = holiday ?? (kind === "unmarked" ? "not marked" : kind === "future" ? "upcoming" : kind === "before" ? "before joining" : statusName(kind));
               return (
-                <li key={d} className="flex items-center gap-3 px-4 py-2.5">
-                  <div className="w-12 text-center"><div className="num font-display text-[18px] font-medium leading-none">{parseYmd(d).getDate()}</div><div className="text-[11px] text-ink-3">{parseYmd(d).toLocaleDateString("en-IN", { weekday: "short" })}</div></div>
-                  <div className="num flex-1 text-[13px] text-ink-2">{row?.check_in ? `${t12(row.check_in)} → ${t12(row.check_out)}` : holiday ?? ""}</div>
-                  {row?.is_late && <Badge tone="warn">Late</Badge>}
-                  {label ? <Badge dot tone={label.tone}>{label.label}</Badge> : <Badge>Not marked</Badge>}
-                </li>
+                <button key={d} type="button" onClick={() => setPick(d)} aria-pressed={on} aria-label={`${parseYmd(d).getDate()} ${monthLabel(month)}: ${what}${row?.is_late ? ", late" : ""}`}
+                  className={cx("num relative flex aspect-square cursor-pointer items-center justify-center rounded-2xl text-[15px] font-medium transition-transform active:scale-95", CELL[kind],
+                    on ? "outline outline-2 outline-offset-2 outline-wine-500" : d === t ? "outline outline-1 outline-offset-2 outline-ink-4" : "")}>
+                  {parseYmd(d).getDate()}
+                  {row?.is_late && <span className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-[#f5b75a]" aria-hidden />}
+                  {kind === "holiday" && <span className="absolute bottom-1.5 size-1 rounded-full bg-[#e8b04b]" aria-hidden />}
+                </button>
               );
             })}
-          </ul>
-        )}
+          </>}
+        </div>
+
+        <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line px-1 pt-4 text-[13px]">
+          {LEGEND.map((l) => (
+            <span key={l.k} className="inline-flex items-center gap-1.5 text-ink-2">
+              <span className={cx("size-3 rounded-[5px]", l.dot)} aria-hidden />{l.label}
+              <b className="num font-semibold text-ink">{l.k === "paid_leave" ? count(["paid_leave", "unpaid_leave"]) : count([l.k])}</b>
+            </span>
+          ))}
+          <span className="inline-flex items-center gap-1.5 text-ink-2"><span className="size-2 rounded-full bg-[#f5b75a]" aria-hidden />Late <b className="num font-semibold text-ink">{late}</b></span>
+        </div>
       </section>
+
+      {sel && (
+        <section className="card flex items-center gap-4 rounded-[24px] p-4">
+          <div className={cx("flex size-16 shrink-0 flex-col items-center justify-center rounded-2xl", CELL[sel.kind])}>
+            <span className="num text-[22px] font-semibold leading-none">{parseYmd(sel.d).getDate()}</span>
+            <span className="mt-0.5 text-[11px] opacity-80">{parseYmd(sel.d).toLocaleDateString("en-IN", { weekday: "short" })}</span>
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2 text-[16px] font-medium">
+              {sel.holiday ?? (sel.kind === "unmarked" ? "Not marked" : sel.kind === "future" ? "Upcoming day" : sel.kind === "before" ? "Before joining" : statusName(sel.kind))}
+              {sel.row?.is_late && <Badge tone="warn">Late</Badge>}
+            </div>
+            <div className="num mt-0.5 text-[13px] text-ink-3">
+              {sel.row?.check_in ? `In ${t12(sel.row.check_in)} · Out ${t12(sel.row.check_out)}` : sel.row?.note || (sel.kind === "holiday" ? "Company holiday" : sel.kind === "week_off" ? "Weekly off" : sel.kind === "future" ? "Not yet" : "No scan recorded")}
+            </div>
+          </div>
+        </section>
+      )}
     </div>
   );
 }
@@ -251,32 +298,33 @@ function MyPayslips({ me }: { me: Employee }) {
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-3">
-        <div className="relative overflow-hidden rounded-2xl bg-wine-700 p-5 text-white shadow-card">
-          <div className="pointer-events-none absolute -right-10 -top-12 size-40 rounded-full bg-white/10 blur-2xl" aria-hidden />
-          <div className="text-[13px] text-white/70">Latest net pay</div>
-          <div className="num mt-1 font-display text-[30px] font-medium tracking-[-0.03em]">{latest ? money(Number(latest.net_pay)) : "—"}</div>
-          <div className="text-[12px] text-white/60">{latest ? monthLabel(latest.month) : "No payslip released yet"}</div>
+      {/* Summary: latest pay + year total in one card */}
+      <section className="relative overflow-hidden rounded-[28px] bg-gradient-to-br from-wine-600 via-wine-700 to-wine-900 p-5 text-[#fff8fa] shadow-[0_24px_48px_-24px_rgba(123,30,58,.9)] sm:p-6">
+        <div className="pointer-events-none absolute -right-16 -top-20 size-56 rounded-full bg-white/10 blur-2xl" aria-hidden />
+        <div className="relative grid grid-cols-2 gap-4">
+          <div>
+            <div className="text-[13px] text-white/70">Latest net pay</div>
+            <div className="num mt-1 font-display text-[28px] font-medium leading-tight tracking-[-0.03em]">{latest ? money(Number(latest.net_pay)) : "—"}</div>
+            <div className="text-[12px] text-white/60">{latest ? monthLabel(latest.month) : "Not released yet"}</div>
+          </div>
+          <div className="border-l border-white/15 pl-4">
+            <div className="text-[13px] text-white/70">Earned in {year}</div>
+            <div className="num mt-1 font-display text-[28px] font-medium leading-tight tracking-[-0.03em]">{money(yearNet)}</div>
+            <div className="num text-[12px] text-white/60">Gross {money(yearGross)}</div>
+          </div>
         </div>
-        <div className="card p-5">
-          <div className="text-[13px] text-ink-3">Earned in {year}</div>
-          <div className="num mt-1 font-display text-[26px] font-medium tracking-[-0.02em]">{money(yearNet)}</div>
-          <div className="text-[12px] text-ink-3">Gross {money(yearGross)}</div>
-        </div>
-        <div className="card p-5">
-          <div className="text-[13px] text-ink-3">Payslips in {year}</div>
-          <div className="num mt-1 font-display text-[26px] font-medium tracking-[-0.02em]">{yearSlips.length}<span className="text-[16px] text-ink-4"> / 12</span></div>
-          <div className="text-[12px] text-ink-3">Released when HR finalizes payroll</div>
-        </div>
-      </div>
+      </section>
 
-      <section className="card p-4 sm:p-5">
+      {/* Month picker with a year switcher */}
+      <section className="card rounded-[28px] p-4 sm:p-5">
         <div className="mb-4 flex items-center justify-between gap-3">
-          <h2 className="text-[16px] font-medium">Month-wise payslips</h2>
-          <div className="flex items-center rounded-lg ring-1 ring-line">
-            <IconButton label="Previous year" disabled={year <= firstYear} onClick={() => setYear(year - 1)}><ChevronLeft className="size-4" /></IconButton>
-            <span className="num w-14 text-center font-medium">{year}</span>
-            <IconButton label="Next year" disabled={year >= lastYear} onClick={() => setYear(year + 1)}><ChevronRight className="size-4" /></IconButton>
+          <h2 className="text-[17px] font-medium">By month</h2>
+          <div className="flex items-center gap-1 rounded-full bg-ink/[.05] p-1 ring-1 ring-line">
+            <button type="button" aria-label="Previous year" disabled={year <= firstYear} onClick={() => setYear(year - 1)}
+              className="flex size-8 cursor-pointer items-center justify-center rounded-full text-ink-2 transition-colors hover:bg-ink/10 active:scale-95 disabled:cursor-not-allowed disabled:opacity-30"><ChevronLeft className="size-4" /></button>
+            <span className="num min-w-[56px] rounded-full bg-[rgb(var(--surface))] px-3 py-1 text-center text-[14px] font-semibold shadow-sm ring-1 ring-line">{year}</span>
+            <button type="button" aria-label="Next year" disabled={year >= lastYear} onClick={() => setYear(year + 1)}
+              className="flex size-8 cursor-pointer items-center justify-center rounded-full text-ink-2 transition-colors hover:bg-ink/10 active:scale-95 disabled:cursor-not-allowed disabled:opacity-30"><ChevronRight className="size-4" /></button>
           </div>
         </div>
         <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">
@@ -286,25 +334,24 @@ function MyPayslips({ me }: { me: Employee }) {
             if (s) {
               const active = selected === m;
               return (
-                <button key={m} onClick={() => setSelected(m)} aria-pressed={active} aria-label={`${monthLabel(m)} payslip, net ${money(Number(s.net_pay))}`}
-                  className={cx("flex flex-col rounded-xl p-3 text-left transition-all cursor-pointer",
-                    active ? "bg-wine-700 text-white shadow-card" : "bg-white ring-1 ring-line hover:-translate-y-0.5 hover:ring-wine-300")}>
+                <button key={m} type="button" onClick={() => setSelected(m)} aria-pressed={active} aria-label={`${monthLabel(m)} payslip, net ${money(Number(s.net_pay))}`}
+                  className={cx("flex cursor-pointer flex-col rounded-2xl p-3 text-left transition-all active:scale-[.98]",
+                    active ? "bg-gradient-to-b from-wine-600 to-wine-800 text-[#fff8fa] shadow-[0_10px_24px_-12px_rgba(123,30,58,.9)]" : "bg-ink/[.04] ring-1 ring-line")}>
                   <span className="flex items-center justify-between">
-                    <span className={cx("text-[13px] font-medium", active ? "text-white" : "text-ink")}>{name}</span>
+                    <span className={cx("text-[13px] font-medium", active ? "text-[#fff8fa]" : "text-ink")}>{name}</span>
                     <FileText className={cx("size-3.5", active ? "text-white/70" : "text-wine-600")} aria-hidden />
                   </span>
-                  <span className={cx("num mt-2 font-display text-[16px] font-medium leading-tight", active ? "text-white" : "text-ink")}>{money(Number(s.net_pay))}</span>
-                  <span className={cx("mt-2 h-1.5 overflow-hidden rounded-full", active ? "bg-white/20" : "bg-wine-50")}>
-                    <span className={cx("block h-full rounded-full", active ? "bg-white" : "bg-wine-500")} style={{ width: `${(Number(s.net_pay) / maxNet) * 100}%` }} />
+                  <span className={cx("num mt-2 font-display text-[15px] font-medium leading-tight", active ? "text-[#fff8fa]" : "text-ink")}>{money(Number(s.net_pay))}</span>
+                  <span className={cx("mt-2 h-1 overflow-hidden rounded-full", active ? "bg-white/20" : "bg-ink/[.08]")}>
+                    <span className={cx("block h-full rounded-full", active ? "bg-[#fff8fa]" : "bg-wine-500")} style={{ width: `${(Number(s.net_pay) / maxNet) * 100}%` }} />
                   </span>
                 </button>
               );
             }
-            const muted = m > thisMonth || (!!joinMonth && m < joinMonth);
             const note = joinMonth && m < joinMonth ? "Before joining" : m > thisMonth ? "Upcoming" : m === thisMonth ? "In progress" : "Not released";
             return (
-              <div key={m} className={cx("flex flex-col rounded-xl p-3", muted ? "bg-canvas/70" : "border border-dashed border-line")}>
-                <span className={cx("text-[13px] font-medium", muted ? "text-ink-4" : "text-ink-3")}>{name}</span>
+              <div key={m} className="flex flex-col rounded-2xl border border-dashed border-line p-3">
+                <span className="text-[13px] font-medium text-ink-3">{name}</span>
                 <span className="mt-2 text-[12px] text-ink-4">{note}</span>
               </div>
             );
@@ -313,27 +360,60 @@ function MyPayslips({ me }: { me: Employee }) {
       </section>
 
       {open ? (
-        <section className="card overflow-hidden">
-          <div className="flex flex-col gap-3 border-b border-line p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
-            <div>
+        <section className="card overflow-hidden rounded-[28px]">
+          <div className="flex items-start justify-between gap-3 p-4 sm:p-5">
+            <div className="min-w-0">
               <h2 className="text-[18px] font-medium">{monthLabel(open.month)}</h2>
-              <div className="mt-1.5 flex flex-wrap gap-2">
-                <Badge tone="ok">Net {money(Number(open.net_pay))}</Badge>
-                <Badge>Gross {money(Number(open.gross))}</Badge>
-                <Badge tone="bad">Deductions {money(Number(open.total_deductions))}</Badge>
-                <Badge tone="iris">{open.snapshot.attendance.paid_days}/{open.snapshot.attendance.basis_days} paid days</Badge>
-              </div>
+              <div className="num mt-1 text-[13px] text-ink-3">Net <b className="font-semibold text-ink">{money(Number(open.net_pay))}</b> · Gross {money(Number(open.gross))} · {open.snapshot.attendance.paid_days}/{open.snapshot.attendance.basis_days} paid days</div>
             </div>
-            <Button icon={<Printer className="size-4" />} onClick={() => pdf(open)}>Download PDF</Button>
+            <Button className="shrink-0 !rounded-full" icon={<Printer className="size-4" />} onClick={() => pdf(open)}>PDF</Button>
           </div>
-          <div className="keep-light overflow-x-auto bg-[#f6f5f3] p-3 sm:p-6">
-            <div className="mx-auto min-w-[640px] max-w-[800px]">{firm && settings && <Payslip firm={firm} opts={settings} month={open.month} slip={open.snapshot} />}</div>
-          </div>
+          {firm && settings && <SlipViewer><Payslip firm={firm} opts={settings} month={open.month} slip={open.snapshot} /></SlipViewer>}
         </section>
       ) : (
-        <div className="card">
+        <div className="card rounded-[28px]">
           <Empty icon={<FileText className="size-6" />} title={slips.length ? "Pick a month" : "No payslips yet"}
             body={slips.length ? "Tap a released month above to see its payslip." : "Your payslip appears here as soon as HR finalizes the payroll for a month."} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Shows the A4 payslip scaled to fit the phone; zoom in with the buttons or a double tap, then scroll. */
+function SlipViewer({ children }: { children: ReactNode }) {
+  const SLIP_W = 800;
+  const box = useRef<HTMLDivElement>(null);
+  const inner = useRef<HTMLDivElement>(null);
+  const [fit, setFit] = useState(1);
+  const [h, setH] = useState(0);
+  const [zoom, setZoom] = useState<number | null>(null); // null = fit to screen
+  useEffect(() => {
+    const ro = new ResizeObserver(() => {
+      if (box.current) setFit(Math.min(1, (box.current.clientWidth - 24) / SLIP_W));
+      if (inner.current) setH(inner.current.offsetHeight);
+    });
+    if (box.current) ro.observe(box.current);
+    if (inner.current) ro.observe(inner.current);
+    return () => ro.disconnect();
+  }, []);
+  const scale = zoom ?? fit;
+  const steps = [fit, Math.max(fit, 0.75), 1, 1.4].filter((v, i, a) => a.indexOf(v) === i).sort((a, b) => a - b);
+  const go = (dir: 1 | -1) => { const i = steps.findIndex((v) => v >= scale - 0.001); const n = steps[Math.min(steps.length - 1, Math.max(0, i + dir))]; setZoom(n === fit ? null : n); };
+  const zoomed = scale > fit + 0.001;
+  return (
+    <div className="relative border-t border-line">
+      <div ref={box} onDoubleClick={() => setZoom(zoomed ? null : 1)}
+        className={cx("keep-light overflow-auto bg-[#ece8e4] p-3", zoomed ? "max-h-[70vh]" : "")} style={{ WebkitOverflowScrolling: "touch" }}>
+        <div style={{ width: SLIP_W * scale, height: h * scale }} className="mx-auto">
+          <div ref={inner} style={{ width: SLIP_W, transform: `scale(${scale})`, transformOrigin: "top left" }}>{children}</div>
+        </div>
+      </div>
+      {fit < 1 && (
+        <div className="absolute bottom-3 right-3 flex items-center gap-1 rounded-full bg-[#1d1519]/90 p-1 text-[#f7eff2] shadow-lg ring-1 ring-white/10 backdrop-blur">
+          <button type="button" aria-label="Zoom out" disabled={!zoomed} onClick={() => go(-1)} className="flex size-9 cursor-pointer items-center justify-center rounded-full disabled:opacity-30"><Minus className="size-4" /></button>
+          <span className="num w-10 text-center text-[12px]">{Math.round(scale * 100)}%</span>
+          <button type="button" aria-label="Zoom in" disabled={scale >= steps[steps.length - 1]} onClick={() => go(1)} className="flex size-9 cursor-pointer items-center justify-center rounded-full disabled:opacity-30"><Plus className="size-4" /></button>
         </div>
       )}
     </div>

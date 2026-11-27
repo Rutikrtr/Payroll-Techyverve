@@ -118,11 +118,12 @@ export function Modal({ open, onClose, title, description, children, footer, wid
   // Rendered at <body> level so no card, transform or filter around the caller can clip or shift it.
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-6">
-      <div className="absolute inset-0 bg-ink/40 backdrop-blur-[2px]" onClick={onClose} aria-hidden />
+      <div className="absolute inset-0 bg-[rgba(10,6,8,.55)] backdrop-blur-[3px]" onClick={onClose} aria-hidden />
       <div ref={ref} role="dialog" aria-modal="true" aria-label={title}
-        className={cx("relative w-full bg-white sm:rounded-2xl rounded-t-2xl shadow-pop animate-pop flex flex-col max-h-[92vh] max-h-[92dvh] overflow-hidden", wide ? "sm:max-w-3xl" : "sm:max-w-lg")}>
+        className={cx("relative w-full bg-white sm:rounded-2xl rounded-t-[28px] shadow-pop animate-sheet sm:animate-pop flex flex-col max-h-[92vh] max-h-[92dvh] overflow-hidden ring-1 ring-line", wide ? "sm:max-w-3xl" : "sm:max-w-lg")}>
         {/* Header and footer never scroll away; only the body scrolls (min-h-0 lets it shrink inside the flex column). */}
-        <div className="flex shrink-0 items-start justify-between gap-4 px-6 pt-5 pb-4 border-b border-line">
+        <div className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-ink/15 sm:hidden" aria-hidden />
+        <div className="flex shrink-0 items-start justify-between gap-4 px-6 pt-3 sm:pt-5 pb-4 border-b border-line">
           <div>
             <h2 className="text-[18px] font-medium">{title}</h2>
             {description && <p className="text-[13px] text-ink-3 mt-0.5">{description}</p>}
@@ -130,7 +131,7 @@ export function Modal({ open, onClose, title, description, children, footer, wid
           <IconButton label="Close" onClick={onClose}><X className="size-4" /></IconButton>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-5">{children}</div>
-        {footer && <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 px-6 py-4 border-t border-line bg-[#fafaf9]">{footer}</div>}
+        {footer && <div className="modal-foot flex shrink-0 flex-wrap items-center justify-end gap-2 px-6 pt-4 border-t border-line bg-canvas/60" style={{ paddingBottom: "max(16px, env(safe-area-inset-bottom))" }}>{footer}</div>}
       </div>
     </div>,
     document.body,
@@ -180,9 +181,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastCtx.Provider value={push}>
       {children}
-      <div role="status" aria-live="polite" className="fixed bottom-4 right-4 left-4 sm:left-auto z-[60] flex flex-col gap-2 sm:w-96">
+      <div role="status" aria-live="polite" className="fixed right-4 left-4 sm:left-auto sm:bottom-4 z-[60] flex flex-col gap-2 sm:w-96" style={{ bottom: "max(16px, calc(env(safe-area-inset-bottom) + 96px))" }}>
         {items.map((t) => (
-          <div key={t.id} className="animate-pop flex items-start gap-3 rounded-xl bg-ink text-white px-4 py-3 shadow-pop text-[14px]">
+          <div key={t.id} className="animate-pop flex items-start gap-3 rounded-2xl bg-[#1d1519] text-[#f7eff2] px-4 py-3 text-[14px] shadow-[0_16px_40px_-12px_rgba(0,0,0,.6)] ring-1 ring-white/10">
             {t.kind === "ok" ? <CheckCircle2 className="size-5 shrink-0 text-emerald-300" aria-hidden /> : <AlertCircle className="size-5 shrink-0 text-rose-300" aria-hidden />}
             <span>{t.text}</span>
           </div>

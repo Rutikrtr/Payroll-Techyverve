@@ -31,7 +31,7 @@ function EmployeeTabBar() {
         {item("/me?tab=today", "today", "Home", <House className="size-[21px]" />)}
         {item("/me?tab=attendance", "attendance", "Attendance", <CalendarCheck className="size-[21px]" />)}
         <Link to="/scan" aria-label="Scan QR to check in or out" aria-current={tab === "scan" ? "page" : undefined} className="flex flex-1 items-center justify-center">
-          <span className="flex size-[54px] items-center justify-center rounded-full bg-gradient-to-b from-wine-500 to-wine-800 text-white shadow-[inset_0_1px_0_rgba(255,255,255,.25),0_10px_24px_-8px_rgba(160,54,87,.9)] transition-transform active:scale-95">
+          <span className="-mt-9 flex size-[60px] items-center justify-center rounded-full bg-gradient-to-b from-wine-500 to-wine-800 text-white ring-[5px] ring-canvas shadow-[inset_0_1px_0_rgba(255,255,255,.25),0_14px_28px_-8px_rgba(160,54,87,.95)] transition-transform active:scale-95">
             <ScanLine className="size-6" />
           </span>
         </Link>
@@ -56,8 +56,8 @@ function EmployeeHeader({ subtitle }: { subtitle: string }) {
           {initials(name || "E")}
         </div>
         <div className="min-w-0 sm:ml-2 sm:border-l sm:border-line sm:pl-3">
-          <div className="truncate text-[15px] font-semibold leading-tight">{firm?.name}</div>
-          <div className="truncate text-[12px] text-ink-3">{subtitle}</div>
+          <div className="truncate text-[17px] font-semibold leading-tight tracking-[-0.01em]">{firm?.name}</div>
+          <div className="hidden truncate text-[12px] text-ink-3 sm:block">{subtitle}</div>
         </div>
         <button type="button" onClick={toggle} aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
           className="ml-auto flex size-10 cursor-pointer items-center justify-center rounded-full text-ink-2 ring-1 ring-line transition-colors hover:text-ink active:scale-95">
