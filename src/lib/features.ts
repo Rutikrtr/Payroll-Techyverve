@@ -1,5 +1,5 @@
 /** Optional modules the super admin switches on per firm (stored in firms.features). */
-export type FeatureKey = "leave" | "reimbursements" | "statutory" | "bank_file" | "tds";
+export type FeatureKey = "leave" | "reimbursements" | "statutory" | "bank_file" | "tds" | "ai_assistant";
 export type Features = Partial<Record<FeatureKey, boolean>>;
 
 export const FEATURES: { key: FeatureKey; title: string; description: string }[] = [
@@ -8,6 +8,7 @@ export const FEATURES: { key: FeatureKey; title: string; description: string }[]
   { key: "statutory", title: "PF ECR & ESI return files", description: "Download the EPFO ECR text file and the ESIC monthly contribution sheet." },
   { key: "bank_file", title: "Bank salary-transfer file", description: "Excel file with account, IFSC and net pay for bulk salary upload." },
   { key: "tds", title: "Form 16 & TDS register", description: "Yearly TDS register and Form 16 (Part B) salary statements." },
+  { key: "ai_assistant", title: "AI assistant (ChatGPT) connection", description: "One read-only link the company owner adds to ChatGPT to ask about staff, attendance and payroll." },
 ];
 
 export const hasFeature = (firm: { features?: Features | null } | null | undefined, key: FeatureKey) => !!firm?.features?.[key];

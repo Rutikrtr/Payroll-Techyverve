@@ -32,3 +32,6 @@ export async function codeLogin(loginId: string, code: string) {
 /** Branch and employee logins sign in with a login ID; the auth email is derived from it. */
 export const LOGIN_DOMAIN = "payroll.local";
 export const loginEmail = (id: string) => (id.includes("@") ? id.trim() : `${id.trim().toLowerCase()}@${LOGIN_DOMAIN}`);
+
+/** Firm admin: the company's single read-only AI assistant (MCP) link. */
+export const aiConnection = <T = unknown>(body: { action: "status" | "create" | "revoke" }) => invoke<T>("mcp/manage", body);

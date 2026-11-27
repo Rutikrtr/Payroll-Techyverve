@@ -1,6 +1,6 @@
 import { Suspense, useEffect, useState, type ReactNode } from "react";
 import { NavLink, Outlet } from "react-router-dom";
-import { Building, Building2, CalendarCheck, FileText, ClipboardCheck, LayoutDashboard, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Settings, Users, X } from "lucide-react";
+import { Building, Building2, CalendarCheck, FileText, ClipboardCheck, LayoutDashboard, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Settings, Sparkles, Users, X } from "lucide-react";
 import { useAuth } from "../lib/auth";
 import { cx, IconButton, Skeleton } from "./ui";
 import { initials } from "../lib/format";
@@ -19,6 +19,7 @@ const hrNav: Item[] = [
   { to: "/app/branches", label: "Branches", icon: <Building className="size-[18px]" />, multiOnly: true },
   { to: "/app/requests", label: "Leave & claims", icon: <ClipboardCheck className="size-[18px]" />, features: ["leave", "reimbursements"] },
   { to: "/app/payroll", label: "Payroll & Slips", icon: <FileText className="size-[18px]" /> },
+  { to: "/app/ai", label: "AI assistant", icon: <Sparkles className="size-[18px]" />, features: ["ai_assistant"] },
   { to: "/app/settings", label: "Settings", icon: <Settings className="size-[18px]" /> },
 ];
 
@@ -61,7 +62,7 @@ export default function Layout() {
   const [collapsed, setCollapsed] = useState(readCollapsed); // desktop: icons only
   const nav = profile?.role === "superadmin" ? adminNav : hrNav
     .filter((n) => !n.features || n.features.some((k) => hasFeature(firm, k)))
-    .map((n) => (n.multiOnly && !firm?.multi_branch ? { ...n, label: "Office & QR" } : n.features ? { ...n, label: hasFeature(firm, "leave") && hasFeature(firm, "reimbursements") ? "Leave & claims" : hasFeature(firm, "leave") ? "Leave requests" : "Expense claims" } : n));
+    .map((n) => (n.multiOnly && !firm?.multi_branch ? { ...n, label: "Office & QR" } : n.to === "/app/requests" ? { ...n, label: hasFeature(firm, "leave") && hasFeature(firm, "reimbursements") ? "Leave & claims" : hasFeature(firm, "leave") ? "Leave requests" : "Expense claims" } : n));
 
   useEffect(() => { try { localStorage.setItem(COLLAPSE_KEY, collapsed ? "1" : "0"); } catch { /* private mode */ } }, [collapsed]);
 
