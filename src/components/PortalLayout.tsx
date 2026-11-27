@@ -55,8 +55,8 @@ function EmployeeHeader({ subtitle }: { subtitle: string }) {
         <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-b from-wine-500 to-wine-800 text-[14px] font-semibold text-white ring-2 ring-wine-700/30 sm:hidden" aria-hidden>
           {initials(name || "E")}
         </div>
-        <div className="min-w-0 sm:ml-2 sm:border-l sm:border-line sm:pl-3">
-          <div className="truncate text-[17px] font-semibold leading-tight tracking-[-0.01em]">{firm?.name}</div>
+        <div className="hidden min-w-0 sm:ml-2 sm:block sm:border-l sm:border-line sm:pl-3">
+          <div className="truncate text-[15px] font-semibold leading-tight">{firm?.name}</div>
           <div className="hidden truncate text-[12px] text-ink-3 sm:block">{subtitle}</div>
         </div>
         <button type="button" onClick={toggle} aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}

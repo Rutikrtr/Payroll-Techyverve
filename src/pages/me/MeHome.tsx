@@ -43,7 +43,8 @@ export default function MeHome() {
         <div className={tab === "today" ? "mb-5" : "mb-5 sm:block hidden"}>
           <p className="text-[13px] text-ink-3">{greeting()}</p>
           <h1 className="mt-0.5 text-[30px] font-medium leading-[1.1] tracking-[-0.03em]">Hi, {me.full_name.split(" ")[0]}</h1>
-          <p className="mt-1 text-[13px] text-ink-3">{me.emp_code}{me.designation ? ` · ${me.designation}` : ""} · {me.branches?.name} branch</p>
+          <p className="mt-1.5 text-[15px] font-medium text-wine-700">{firm?.name}</p>
+          <p className="mt-0.5 text-[13px] text-ink-3">{me.emp_code}{me.designation ? ` · ${me.designation}` : ""} · {me.branches?.name} branch</p>
         </div>
         {tab !== "today" && <h1 className="mb-4 text-[24px] font-medium tracking-[-0.02em] sm:hidden">{tab === "attendance" ? "My attendance" : tab === "holidays" ? "Holidays" : tab === "requests" ? "Leave & claims" : "Payslips"}</h1>}
         <div className="hidden sm:block"><Tabs value={tab} onChange={setTab} items={[{ value: "today", label: "Today" }, { value: "attendance", label: "My attendance" }, { value: "holidays", label: "Holidays" }, { value: "payslips", label: "Payslips" }, ...(requestsOn ? [{ value: "requests" as Tab, label: "Leave & claims" }] : [])]} /></div>
@@ -82,13 +83,14 @@ function Today({ me }: { me: Employee }) {
 
   const step = !row?.check_in ? "in" : !row.check_out ? "out" : "done";
   const blocked = row && !row.check_in && !["present", "half_day"].includes(row.status);
-  const worked = row?.check_in ? (row.check_out ? secsOf(row.check_out) : now) - secsOf(row.check_in) : 0;
+  const raw = row?.check_in ? (row.check_out ? secsOf(row.check_out) : now) - secsOf(row.check_in) : 0;
+  const worked = raw < 0 ? raw + 86400 : raw; // shift that runs past midnight
   const goal = Math.max(1, Number(settings?.standard_hours || 8)) * 3600;
-  const pct = Math.min(100, Math.round((worked / goal) * 100));
+  const pct = Math.max(0, Math.min(100, Math.round((worked / goal) * 100)));
   const [hh, mm, ss] = hms(worked);
 
   return (
-    <div className="grid gap-4 md:grid-cols-[1.2fr_1fr]">
+    <div className="grid gap-7 md:grid-cols-[1.2fr_1fr] md:gap-4">
       <section className="relative overflow-hidden rounded-[28px] bg-gradient-to-br from-wine-600 via-wine-700 to-wine-900 p-6 text-white shadow-[0_24px_48px_-24px_rgba(123,30,58,.9)]">
         <div className="pointer-events-none absolute -right-20 -top-24 size-64 rounded-full bg-white/10 blur-2xl" aria-hidden />
         <div className="pointer-events-none absolute -bottom-24 -left-10 size-56 rounded-full bg-black/20 blur-2xl" aria-hidden />
@@ -125,8 +127,8 @@ function Today({ me }: { me: Employee }) {
         </div>
       </section>
       <section className="grid grid-cols-2 gap-3">
-        <div className="card rounded-2xl p-4"><div className="flex items-center gap-1.5 text-[12px] text-ink-3"><LogIn className="size-3.5" />Check-in</div><div className="num mt-1 font-display text-[22px] font-medium">{t12(row?.check_in ?? null)}</div>{row?.is_late && <div className="mt-1"><Badge tone="warn">Late</Badge></div>}</div>
-        <div className="card rounded-2xl p-4"><div className="flex items-center gap-1.5 text-[12px] text-ink-3"><LogOut className="size-3.5" />Check-out</div><div className="num mt-1 font-display text-[22px] font-medium">{t12(row?.check_out ?? null)}</div>{row?.status === "half_day" && <div className="mt-1"><Badge tone="warn">Half day</Badge></div>}</div>
+        <div className="card flex flex-col items-center justify-center rounded-[22px] p-4 text-center"><div className="flex items-center gap-1.5 text-[12px] text-ink-3"><LogIn className="size-3.5" />Check-in</div><div className="num mt-1 font-display text-[22px] font-medium">{t12(row?.check_in ?? null)}</div>{row?.is_late && <div className="mt-1.5"><Badge tone="warn">Late</Badge></div>}</div>
+        <div className="card flex flex-col items-center justify-center rounded-[22px] p-4 text-center"><div className="flex items-center gap-1.5 text-[12px] text-ink-3"><LogOut className="size-3.5" />Check-out</div><div className="num mt-1 font-display text-[22px] font-medium">{t12(row?.check_out ?? null)}</div>{row?.status === "half_day" && <div className="mt-1.5"><Badge tone="warn">Half day</Badge></div>}</div>
       </section>
     </div>
   );
@@ -189,7 +191,6 @@ function MyAttendance({ me }: { me: Employee }) {
   const count = (k: CellKind[]) => days.filter((x) => k.includes(x.kind)).length;
   const late = days.filter((x) => x.row?.is_late).length;
   const lead = (parseYmd(month).getDay() + 6) % 7; // weeks start on Monday
-  const sel = days.find((x) => x.d === pick);
   const offs = new Set((settings?.weekly_offs ?? [0]).map((x) => (x + 6) % 7));
   function shift(n: number) {
     const d = parseYmd(month);
@@ -199,7 +200,7 @@ function MyAttendance({ me }: { me: Employee }) {
   const roundBtn = "flex size-11 cursor-pointer items-center justify-center rounded-full ring-1 ring-line transition-colors hover:bg-ink/5 active:scale-95 disabled:cursor-not-allowed disabled:opacity-30";
 
   return (
-    <div className="space-y-4">
+    <div className="mx-auto w-full max-w-[520px]">
       <section className="card rounded-[28px] p-4 sm:p-6">
         <div className="flex items-center justify-between px-1">
           <div>
@@ -243,23 +244,6 @@ function MyAttendance({ me }: { me: Employee }) {
         </div>
       </section>
 
-      {sel && (
-        <section className="card flex items-center gap-4 rounded-[24px] p-4">
-          <div className={cx("flex size-16 shrink-0 flex-col items-center justify-center rounded-2xl", CELL[sel.kind])}>
-            <span className="num text-[22px] font-semibold leading-none">{parseYmd(sel.d).getDate()}</span>
-            <span className="mt-0.5 text-[11px] opacity-80">{parseYmd(sel.d).toLocaleDateString("en-IN", { weekday: "short" })}</span>
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2 text-[16px] font-medium">
-              {sel.holiday ?? (sel.kind === "unmarked" ? "Not marked" : sel.kind === "future" ? "Upcoming day" : sel.kind === "before" ? "Before joining" : statusName(sel.kind))}
-              {sel.row?.is_late && <Badge tone="warn">Late</Badge>}
-            </div>
-            <div className="num mt-0.5 text-[13px] text-ink-3">
-              {sel.row?.check_in ? `In ${t12(sel.row.check_in)} · Out ${t12(sel.row.check_out)}` : sel.row?.note || (sel.kind === "holiday" ? "Company holiday" : sel.kind === "week_off" ? "Weekly off" : sel.kind === "future" ? "Not yet" : "No scan recorded")}
-            </div>
-          </div>
-        </section>
-      )}
     </div>
   );
 }
