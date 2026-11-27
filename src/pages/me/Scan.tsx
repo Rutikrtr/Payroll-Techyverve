@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import jsQR from "jsqr";
-import { AlertCircle, ArrowLeft, Camera, CheckCircle2, Loader2, LogIn, LogOut, MapPin, RotateCcw } from "lucide-react";
+import { AlertCircle, ArrowLeft, Camera, CheckCircle2, Flashlight, FlashlightOff, Loader2, LogIn, LogOut, MapPin, QrCode, RotateCcw, X } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import { getFix, locationPermission, locationHelp } from "../../lib/location";
 import PortalLayout from "../../components/PortalLayout";
@@ -95,10 +95,12 @@ export default function Scan() {
   );
 }
 
-/** Rear-camera QR reader (jsQR works on iOS Safari too, unlike BarcodeDetector). */
+/** Full-screen rear-camera QR reader (jsQR works on iOS Safari too, unlike BarcodeDetector). */
 function Camera_({ onCode }: { onCode: (text: string) => void }) {
   const video = useRef<HTMLVideoElement>(null);
+  const track = useRef<MediaStreamTrack | null>(null);
   const [err, setErr] = useState("");
+  const [torch, setTorch] = useState<boolean | null>(null); // null = phone has no flashlight control
   const cb = useRef(onCode);
   cb.current = onCode; // parent passes an inline callback; keep the camera running across re-renders
 
@@ -110,6 +112,9 @@ function Camera_({ onCode }: { onCode: (text: string) => void }) {
       try {
         stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
         if (stopped) return stream.getTracks().forEach((t) => t.stop());
+        track.current = stream.getVideoTracks()[0] ?? null;
+        const caps = (track.current?.getCapabilities?.() ?? {}) as { torch?: boolean };
+        if (caps.torch) setTorch(false);
         video.current!.srcObject = stream;
         await video.current!.play();
         const tick = () => {
@@ -119,7 +124,7 @@ function Camera_({ onCode }: { onCode: (text: string) => void }) {
             canvas.width = v.videoWidth; canvas.height = v.videoHeight;
             ctx.drawImage(v, 0, 0);
             const code = jsQR(ctx.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height, { inversionAttempts: "dontInvert" });
-            if (code?.data) { stopped = true; stream?.getTracks().forEach((t) => t.stop()); cb.current(code.data); return; }
+            if (code?.data) { stopped = true; navigator.vibrate?.(60); stream?.getTracks().forEach((t) => t.stop()); cb.current(code.data); return; }
           }
           raf = requestAnimationFrame(tick);
         };
@@ -131,14 +136,51 @@ function Camera_({ onCode }: { onCode: (text: string) => void }) {
     return () => { stopped = true; cancelAnimationFrame(raf); stream?.getTracks().forEach((t) => t.stop()); };
   }, []);
 
+  async function flip() {
+    if (torch === null || !track.current) return;
+    try { await track.current.applyConstraints({ advanced: [{ torch: !torch } as MediaTrackConstraintSet] }); setTorch(!torch); } catch { setTorch(null); }
+  }
+
+  const corner = "absolute size-12 border-wine-400";
   return (
-    <div className="card overflow-hidden">
-      <div className="relative aspect-square bg-ink">
-        <video ref={video} playsInline muted className="h-full w-full object-cover" aria-label="Camera preview" />
-        <div className="pointer-events-none absolute inset-10 rounded-3xl border-4 border-white/80 shadow-[0_0_0_9999px_rgba(8,16,38,.45)]" aria-hidden />
-        {err && <div className="absolute inset-0 flex items-center justify-center bg-ink/90 p-6 text-center text-white">{err}</div>}
+    <div className="fixed inset-0 z-40 overflow-hidden bg-[#070506] text-white" role="dialog" aria-label="Scan attendance QR">
+      <video ref={video} playsInline muted className="absolute inset-0 h-full w-full object-cover" aria-label="Camera preview" />
+
+      {/* Frame: the dimmed area around a clear square */}
+      <div className="absolute inset-0 flex items-center justify-center" aria-hidden>
+        <div className="relative size-[min(72vw,300px)] rounded-[32px] shadow-[0_0_0_9999px_rgba(7,5,6,.62)]">
+          <span className={`${corner} left-0 top-0 rounded-tl-[32px] border-l-4 border-t-4`} />
+          <span className={`${corner} right-0 top-0 rounded-tr-[32px] border-r-4 border-t-4`} />
+          <span className={`${corner} bottom-0 left-0 rounded-bl-[32px] border-b-4 border-l-4`} />
+          <span className={`${corner} bottom-0 right-0 rounded-br-[32px] border-b-4 border-r-4`} />
+          {!err && <span className="scan-line absolute inset-x-6 top-4 h-0.5 rounded-full bg-wine-300 shadow-[0_0_16px_4px_rgba(217,147,166,.7)]" style={{ ["--scan-h" as string]: "calc(min(72vw,300px) - 32px)" }} />}
+        </div>
       </div>
-      <p className="p-4 text-center text-[14px] text-ink-2">Point your camera at the QR code shown at your branch.</p>
+
+      {/* Top bar */}
+      <div className="absolute inset-x-0 top-0 flex items-center justify-between px-4" style={{ paddingTop: "calc(env(safe-area-inset-top) + 14px)" }}>
+        <Link to="/me" replace aria-label="Close scanner" className="flex size-11 items-center justify-center rounded-full bg-white/15 backdrop-blur-md ring-1 ring-white/15 active:scale-95"><X className="size-5" /></Link>
+        <div className="rounded-full bg-white/15 px-4 py-2 text-[13px] font-medium backdrop-blur-md ring-1 ring-white/15">Scan attendance</div>
+        <button type="button" onClick={flip} disabled={torch === null} aria-label={torch ? "Turn flashlight off" : "Turn flashlight on"} aria-pressed={!!torch}
+          className={`flex size-11 items-center justify-center rounded-full ring-1 backdrop-blur-md active:scale-95 disabled:opacity-35 ${torch ? "bg-wine-500 ring-wine-300" : "bg-white/15 ring-white/15"}`}>
+          {torch ? <Flashlight className="size-5" /> : <FlashlightOff className="size-5" />}
+        </button>
+      </div>
+
+      {/* Bottom hint */}
+      <div className="absolute inset-x-0 bottom-0 px-6 text-center" style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 36px)" }}>
+        <div className="mx-auto mb-3 flex size-12 items-center justify-center rounded-2xl bg-wine-700/80 ring-1 ring-wine-400/40"><QrCode className="size-6" /></div>
+        <p className="text-[17px] font-medium">Point at your branch QR code</p>
+        <p className="mt-1 text-[13px] text-white/60">It scans by itself. Hold steady for a second.</p>
+      </div>
+
+      {err && (
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-[#070506]/95 p-8 text-center">
+          <Camera className="size-10 text-wine-300" />
+          <p className="max-w-xs text-[15px] text-white/85">{err}</p>
+          <Link to="/me" replace className="rounded-full bg-white/15 px-5 py-2.5 text-[14px] font-medium ring-1 ring-white/15">Back to home</Link>
+        </div>
+      )}
     </div>
   );
 }

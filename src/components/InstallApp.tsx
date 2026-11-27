@@ -91,7 +91,7 @@ export default function InstallApp({ share }: { share?: boolean }) {
 
   return (
     <section className="card relative overflow-hidden p-5">
-      <div className="pointer-events-none absolute -right-12 -top-12 size-40 rounded-full bg-wine-100 blur-2xl" aria-hidden />
+      <div className="pointer-events-none absolute -right-12 -top-12 size-40 rounded-full bg-wine-500/25 blur-2xl" aria-hidden />
       <div className="relative flex items-start gap-4">
         <img src="/icons/icon-192.png" alt="" width={48} height={48} className="size-12 rounded-xl shadow-card" />
         <div className="min-w-0 flex-1">

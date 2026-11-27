@@ -4,9 +4,9 @@ export default {
   theme: {
     extend: {
       colors: {
-        ink: { DEFAULT: "#081026", 2: "#2a3550", 3: "#6b7c99", 4: "#a4acc4" },
-        line: "#e6e8ef",
-        canvas: "#f6f5f3",
+        ink: { DEFAULT: "rgb(var(--ink) / <alpha-value>)", 2: "rgb(var(--ink-2) / <alpha-value>)", 3: "rgb(var(--ink-3) / <alpha-value>)", 4: "rgb(var(--ink-4) / <alpha-value>)" },
+        line: "rgb(var(--line) / <alpha-value>)",
+        canvas: "rgb(var(--canvas) / <alpha-value>)",
         wine: {
           50: "#fbf3f5", 100: "#f6e3e8", 200: "#ecc4cf", 300: "#d993a6",
           400: "#bf5d79", 500: "#a03657", 600: "#8a2546", 700: "#7b1e3a", 800: "#5e1630", 900: "#3d0e1f",

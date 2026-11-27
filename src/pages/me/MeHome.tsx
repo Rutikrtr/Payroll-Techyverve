@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { CalendarCheck, ChevronLeft, ChevronRight, FileText, LogIn, LogOut, Printer, ScanLine } from "lucide-react";
+import { CalendarCheck, CalendarDays, ChevronLeft, ChevronRight, ClipboardList, FileText, LogIn, LogOut, Printer, ScanLine } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import { useAuth } from "../../lib/auth";
 import PortalLayout from "../../components/PortalLayout";
@@ -41,13 +41,14 @@ export default function MeHome() {
     <PortalLayout subtitle={me ? `${me.full_name} · ${me.branches?.name ?? ""} branch` : "Employee"}>
       {!me ? <Skeleton className="h-64" /> : (<>
         <div className={tab === "today" ? "mb-5" : "mb-5 sm:block hidden"}>
-          <h1 className="text-[24px] font-medium tracking-[-0.02em]">Hi, {me.full_name.split(" ")[0]}</h1>
-          <p className="text-ink-3">{me.emp_code}{me.designation ? ` · ${me.designation}` : ""} · {me.branches?.name} branch</p>
+          <p className="text-[13px] text-ink-3">{greeting()}</p>
+          <h1 className="mt-0.5 text-[30px] font-medium leading-[1.1] tracking-[-0.03em]">Hi, {me.full_name.split(" ")[0]}</h1>
+          <p className="mt-1 text-[13px] text-ink-3">{me.emp_code}{me.designation ? ` · ${me.designation}` : ""} · {me.branches?.name} branch</p>
         </div>
         {tab !== "today" && <h1 className="mb-4 text-[24px] font-medium tracking-[-0.02em] sm:hidden">{tab === "attendance" ? "My attendance" : tab === "holidays" ? "Holidays" : tab === "requests" ? "Leave & claims" : "Payslips"}</h1>}
         <div className="hidden sm:block"><Tabs value={tab} onChange={setTab} items={[{ value: "today", label: "Today" }, { value: "attendance", label: "My attendance" }, { value: "holidays", label: "Holidays" }, { value: "payslips", label: "Payslips" }, ...(requestsOn ? [{ value: "requests" as Tab, label: "Leave & claims" }] : [])]} /></div>
         <div className="sm:mt-5">
-          {tab === "today" && <><Today me={me} />{requestsOn && <Link to="/me?tab=requests" className="card mt-4 flex items-center justify-between p-4 text-[14px] font-medium hover:ring-1 hover:ring-wine-300"><span>{hasFeature(firm, "leave") && hasFeature(firm, "reimbursements") ? "Apply for leave or submit a claim" : hasFeature(firm, "leave") ? "Apply for leave" : "Submit an expense claim"}</span><span className="text-wine-700">Open →</span></Link>}<div className="mt-4"><UpcomingHolidays /></div>{!isStandalone() && <div className="mt-4"><InstallApp /></div>}</>}
+          {tab === "today" && <><Today me={me} /><QuickActions requestsOn={requestsOn} leaveLabel={hasFeature(firm, "leave") ? "Leave & claims" : "Expense claims"} /><div className="mt-4"><UpcomingHolidays /></div>{!isStandalone() && <div className="mt-4"><InstallApp /></div>}</>}
           {tab === "attendance" && <MyAttendance me={me} />}
           {tab === "holidays" && <Holidays />}
           {tab === "payslips" && <MyPayslips me={me} />}
@@ -58,42 +59,100 @@ export default function MeHome() {
   );
 }
 
+const greeting = () => { const h = new Date().getHours(); return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening"; };
+const secsOf = (t: string) => { const [h, m, s] = t.split(":").map(Number); return h * 3600 + m * 60 + (s || 0); };
+const nowSecs = () => { const d = new Date(); return d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds(); };
+const hms = (s: number) => { s = Math.max(0, Math.floor(s)); return [Math.floor(s / 3600), Math.floor((s % 3600) / 60), s % 60].map((n) => String(n).padStart(2, "0")); };
+
+/** Today: live work timer from check-in until check-out, with the scan button. */
 function Today({ me }: { me: Employee }) {
+  const { settings } = useSettings();
   const [row, setRow] = useState<Attendance | null | undefined>(undefined);
+  const [now, setNow] = useState(nowSecs);
   useEffect(() => {
     supabase.from("attendance").select("*").eq("employee_id", me.id).eq("date", today()).maybeSingle().then(({ data }) => setRow(data));
   }, [me.id]);
-  if (row === undefined) return <Skeleton className="h-56" />;
+  const running = !!row?.check_in && !row?.check_out;
+  useEffect(() => {
+    if (!running) return;
+    const id = setInterval(() => setNow(nowSecs()), 1000);
+    return () => clearInterval(id);
+  }, [running]);
+  if (row === undefined) return <Skeleton className="h-72 rounded-[28px]" />;
 
   const step = !row?.check_in ? "in" : !row.check_out ? "out" : "done";
   const blocked = row && !row.check_in && !["present", "half_day"].includes(row.status);
+  const worked = row?.check_in ? (row.check_out ? secsOf(row.check_out) : now) - secsOf(row.check_in) : 0;
+  const goal = Math.max(1, Number(settings?.standard_hours || 8)) * 3600;
+  const pct = Math.min(100, Math.round((worked / goal) * 100));
+  const [hh, mm, ss] = hms(worked);
+
   return (
     <div className="grid gap-4 md:grid-cols-[1.2fr_1fr]">
-      <section className="relative overflow-hidden rounded-2xl bg-[#14060c] p-6 text-white shadow-card">
-        <div className="pointer-events-none absolute -right-16 -top-20 size-60 rounded-full bg-wine-600/50 blur-3xl" aria-hidden />
+      <section className="relative overflow-hidden rounded-[28px] bg-gradient-to-br from-wine-600 via-wine-700 to-wine-900 p-6 text-white shadow-[0_24px_48px_-24px_rgba(123,30,58,.9)]">
+        <div className="pointer-events-none absolute -right-20 -top-24 size-64 rounded-full bg-white/10 blur-2xl" aria-hidden />
+        <div className="pointer-events-none absolute -bottom-24 -left-10 size-56 rounded-full bg-black/20 blur-2xl" aria-hidden />
         <div className="relative">
-          <div className="text-[13px] text-white/60">{new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })}</div>
-          <div className="mt-2 font-display text-[28px] font-medium leading-tight">
-            {blocked ? `Marked ${STATUS[row!.status].label.toLowerCase()}` : step === "in" ? "You haven't checked in" : step === "out" ? "You're checked in" : "Done for today"}
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <div className="text-[13px] text-white/70">{new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })}</div>
+              <div className="mt-1 text-[18px] font-medium leading-tight">
+                {blocked ? `Marked ${STATUS[row!.status].label.toLowerCase()}` : step === "in" ? "Not checked in yet" : step === "out" ? "Working now" : "Done for today"}
+              </div>
+            </div>
+            <span className={cx("inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-medium", running ? "bg-white/15 text-white" : "bg-black/20 text-white/70")}>
+              <span className={cx("size-1.5 rounded-full", running ? "animate-pulse bg-emerald-300" : "bg-white/50")} aria-hidden />{running ? "Live" : step === "done" ? "Total" : "Idle"}
+            </span>
           </div>
-          <p className="mt-1 text-white/60">
-            {blocked ? "HR has marked today. Contact HR if this is wrong."
-              : step === "in" ? "Scan the QR code at your branch to check in."
-              : step === "out" ? "Scan the same QR when you leave to check out." : "See you tomorrow."}
-          </p>
-          {!blocked && step !== "done" && (
-            <Link to="/scan" className="mt-6 inline-flex h-12 items-center gap-2 rounded-xl bg-white px-5 font-medium text-wine-800 transition-colors hover:bg-wine-50">
-              <ScanLine className="size-5" />{step === "in" ? "Scan to check in" : "Scan to check out"}
-            </Link>
-          )}
+
+          <div className="num mt-5 flex items-baseline font-display font-medium tracking-[-0.04em]" aria-live="off" aria-label={`Worked ${Number(hh)} hours ${Number(mm)} minutes`}>
+            <span className="text-[64px] leading-none">{hh}:{mm}</span>
+            <span className="ml-1 text-[28px] leading-none text-white/60">:{ss}</span>
+          </div>
+          <div className="mt-1 text-[13px] text-white/70">{step === "in" ? "Your timer starts when you scan in" : step === "out" ? "Time worked since check-in" : "Time worked today"}</div>
+
+          <div className="mt-5">
+            <div className="flex justify-between text-[12px] text-white/70"><span>{pct}% of {goal / 3600} h day</span><span>{row?.check_in ? `${t12(row.check_in)} → ${row.check_out ? t12(row.check_out) : "now"}` : "—"}</span></div>
+            <div className="mt-2 h-2 overflow-hidden rounded-full bg-[repeating-linear-gradient(135deg,rgba(255,255,255,.18)_0_2px,transparent_2px_6px)]">
+              <div className="h-full rounded-full bg-[#fffafb] transition-[width] duration-700" style={{ width: `${pct}%` }} />
+            </div>
+          </div>
+
+          {blocked ? <p className="mt-5 text-[13px] text-white/75">HR has marked today. Contact HR if this is wrong.</p>
+            : step !== "done" ? (
+              <Link to="/scan" className="mt-6 flex items-center justify-center gap-2 rounded-2xl bg-[#fffafb] py-3.5 text-[15px] font-semibold text-[#5e1630] shadow-[0_8px_20px_-8px_rgba(0,0,0,.5)] transition-transform active:scale-[.98]">
+                <ScanLine className="size-5" />{step === "in" ? "Scan to check in" : "Scan to check out"}
+              </Link>
+            ) : <p className="mt-5 text-[13px] text-white/75">See you tomorrow.</p>}
         </div>
       </section>
-      <section className="card grid grid-cols-2 gap-3 p-5">
-        <div className="rounded-xl bg-canvas p-4"><div className="flex items-center gap-1.5 text-[12px] text-ink-3"><LogIn className="size-3.5" />Check-in</div><div className="num mt-1 font-display text-[22px] font-medium">{t12(row?.check_in ?? null)}</div>{row?.is_late && <Badge tone="warn">Late</Badge>}</div>
-        <div className="rounded-xl bg-canvas p-4"><div className="flex items-center gap-1.5 text-[12px] text-ink-3"><LogOut className="size-3.5" />Check-out</div><div className="num mt-1 font-display text-[22px] font-medium">{t12(row?.check_out ?? null)}</div>{row?.status === "half_day" && <Badge tone="warn">Half day</Badge>}</div>
-        <p className="col-span-2 text-[12px] text-ink-3">Check-in after the grace time counts as late. Leaving before the minimum hours counts as a half day.</p>
+      <section className="grid grid-cols-2 gap-3">
+        <div className="card rounded-2xl p-4"><div className="flex items-center gap-1.5 text-[12px] text-ink-3"><LogIn className="size-3.5" />Check-in</div><div className="num mt-1 font-display text-[22px] font-medium">{t12(row?.check_in ?? null)}</div>{row?.is_late && <div className="mt-1"><Badge tone="warn">Late</Badge></div>}</div>
+        <div className="card rounded-2xl p-4"><div className="flex items-center gap-1.5 text-[12px] text-ink-3"><LogOut className="size-3.5" />Check-out</div><div className="num mt-1 font-display text-[22px] font-medium">{t12(row?.check_out ?? null)}</div>{row?.status === "half_day" && <div className="mt-1"><Badge tone="warn">Half day</Badge></div>}</div>
       </section>
     </div>
+  );
+}
+
+function QuickActions({ requestsOn, leaveLabel }: { requestsOn: boolean; leaveLabel: string }) {
+  const tiles = [
+    { to: "/me?tab=attendance", label: "My attendance", sub: "Month calendar", icon: <CalendarCheck className="size-5" /> },
+    { to: "/me?tab=payslips", label: "Payslips", sub: "Download PDF", icon: <FileText className="size-5" /> },
+    ...(requestsOn ? [{ to: "/me?tab=requests", label: leaveLabel, sub: "Apply or track", icon: <ClipboardList className="size-5" /> }] : []),
+    { to: "/me?tab=holidays", label: "Holidays", sub: "This year", icon: <CalendarDays className="size-5" /> },
+  ];
+  return (
+    <section className="mt-6">
+      <h2 className="mb-3 text-[16px] font-medium">Quick actions</h2>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {tiles.map((t) => (
+          <Link key={t.to} to={t.to} replace className="card group flex min-h-[112px] flex-col justify-between rounded-[22px] p-4 transition-transform active:scale-[.98]">
+            <span className="flex size-10 items-center justify-center rounded-2xl bg-wine-50 text-wine-700">{t.icon}</span>
+            <span><span className="block text-[15px] font-medium leading-tight text-ink">{t.label}</span><span className="block text-[12px] text-ink-3">{t.sub}</span></span>
+          </Link>
+        ))}
+      </div>
+    </section>
   );
 }
 
@@ -267,7 +326,7 @@ function MyPayslips({ me }: { me: Employee }) {
             </div>
             <Button icon={<Printer className="size-4" />} onClick={() => pdf(open)}>Download PDF</Button>
           </div>
-          <div className="overflow-x-auto bg-canvas p-3 sm:p-6">
+          <div className="keep-light overflow-x-auto bg-[#f6f5f3] p-3 sm:p-6">
             <div className="mx-auto min-w-[640px] max-w-[800px]">{firm && settings && <Payslip firm={firm} opts={settings} month={open.month} slip={open.snapshot} />}</div>
           </div>
         </section>
