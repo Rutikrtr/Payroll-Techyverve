@@ -97,7 +97,7 @@ export default function Branches() {
                   <div className="min-w-0">
                     <h2 className="truncate text-[17px] font-medium">{b.code && <span className="mr-1.5 rounded bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-ink-3">{b.code}</span>}{b.name}</h2>
                     <p className="mt-0.5 flex items-center gap-1 truncate text-[13px] text-ink-3"><MapPin className="size-3.5 shrink-0" />{b.address || "No address"}</p>
-                    {(b.phone || b.opened_on) && <p className="mt-0.5 truncate text-[12px] text-ink-4">{[b.phone && `Ph ${b.phone}`, b.opened_on && `Opened ${new Date(b.opened_on).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}`].filter(Boolean).join(" · ")}</p>}
+                    {(b.phone || b.opened_on) && <p className="mt-0.5 text-[12px] leading-snug text-ink-4">{[b.phone && `Ph ${b.phone}`, b.opened_on && `Opened ${new Date(b.opened_on).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}`].filter(Boolean).join(" · ")}</p>}
                   </div>
                   <div className="flex shrink-0">
                     <IconButton label={`Edit ${b.name}`} onClick={() => setEdit({ id: b.id, name: b.name, code: b.code ?? "", address: b.address ?? "", phone: b.phone ?? "", opened_on: b.opened_on ?? "" })}><Pencil className="size-4" /></IconButton>

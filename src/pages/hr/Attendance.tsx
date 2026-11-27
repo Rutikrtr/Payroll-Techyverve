@@ -156,9 +156,9 @@ function Daily() {
           </div>
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[980px]">
+          <table className="w-full min-w-[960px]">
             <thead><tr>
-              <th className="th">Employee</th><th className="th">Status</th><th className="th">Check-in</th><th className="th">Check-out</th>
+              <th className="th min-w-[220px]">Employee</th><th className="th">Status</th><th className="th">Check-in</th><th className="th">Check-out</th>
               {settings.ot_enabled && <th className="th">OT hrs</th>}<th className="th">Scan location</th><th className="th">Note</th><th className="th w-16" />
             </tr></thead>
             <tbody>
@@ -168,8 +168,8 @@ function Daily() {
                   <tr key={`${e.id}-${date}`} className={cx(!a && "bg-amber-50/30")}>
                     <td className="td">
                       <div className="flex items-center gap-3">
-                        <div className="flex size-8 items-center justify-center rounded-full bg-wine-50 text-[12px] font-semibold text-wine-700">{initials(e.full_name)}</div>
-                        <div><div className="font-medium">{e.full_name}</div><div className="text-[12px] text-ink-3">{e.emp_code} · {e.department || "—"}</div></div>
+                        <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-wine-50 text-[12px] font-semibold text-wine-700">{initials(e.full_name)}</div>
+                        <div className="min-w-0"><div className="truncate font-medium" title={e.full_name}>{e.full_name}</div><div className="whitespace-nowrap text-[12px] text-ink-3">{e.emp_code} · {e.department || "—"}</div></div>
                       </div>
                     </td>
                     <td className="td">

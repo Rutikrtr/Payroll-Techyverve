@@ -237,7 +237,7 @@ export default function Payroll() {
         </div>
 
         <div className="card mt-4 overflow-hidden">
-          <div className="flex flex-col gap-3 border-b border-line p-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex flex-col gap-3 border-b border-line p-3 2xl:flex-row 2xl:items-center 2xl:justify-between">
             <div className="flex flex-1 items-center gap-2 px-1">
               <Search className="size-4 text-ink-4" aria-hidden />
               <input aria-label="Search payslips" className="h-8 flex-1 bg-transparent outline-none placeholder:text-ink-4" placeholder="Search employee…" value={q} onChange={(e) => setQ(e.target.value)} />
