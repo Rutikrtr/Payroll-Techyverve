@@ -1,7 +1,7 @@
 // Minimal service worker: makes the app installable and lets it open on a weak network.
 // Pages: network first (so a new deploy is picked up immediately), cached copy as fallback.
 // Hashed build assets: cache first. Supabase and other origins are never touched.
-const CACHE = "tv-payroll-v1";
+const CACHE = "tv-payroll-v2"; // v2: Payverve icons
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => {

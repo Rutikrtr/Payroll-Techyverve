@@ -95,7 +95,7 @@ export default function InstallApp({ share }: { share?: boolean }) {
       <div className="relative flex items-start gap-4">
         <img src="/icons/icon-192.png" alt="" width={48} height={48} className="size-12 rounded-xl shadow-card" />
         <div className="min-w-0 flex-1">
-          <h2 className="text-[16px] font-medium">Techyverve app</h2>
+          <h2 className="text-[16px] font-medium">Payverve app</h2>
           <p className="text-[13px] text-ink-3">Works on Android, iPhone and computers.{share ? " Share the link so employees install it on their phones." : ""}</p>
         </div>
       </div>
