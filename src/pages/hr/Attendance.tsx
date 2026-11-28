@@ -49,11 +49,18 @@ function Daily() {
 
   const kind = settings ? dayKind(date, settings, new Set(holidays.map((h) => h.date))) : "working";
 
-  function isLate(checkIn: string | null) {
+  /** The employee's shift (shift-wise clients) or the firm's default shift. */
+  function shiftOf(employeeId: string) {
+    const emp = (employees ?? []).find((x) => x.id === employeeId);
+    const sh = firm?.shift_wise && emp?.shift_id ? (settings?.shifts ?? []).find((x) => x.id === emp.shift_id) : undefined;
+    return { start: (sh?.start ?? settings!.shift_start).slice(0, 5), end: (sh?.end ?? settings!.shift_end).slice(0, 5), grace: sh?.grace ?? settings!.late_grace_minutes };
+  }
+  function isLate(checkIn: string | null, employeeId: string) {
     if (!checkIn || !settings) return false;
-    const [h, m] = settings.shift_start.split(":").map(Number);
+    const sh = shiftOf(employeeId);
+    const [h, m] = sh.start.split(":").map(Number);
     const [ch, cm] = checkIn.split(":").map(Number);
-    return ch * 60 + cm > h * 60 + m + settings.late_grace_minutes;
+    return ch * 60 + cm > h * 60 + m + sh.grace;
   }
 
   async function save(employee_id: string, patch: Partial<Att>) {
@@ -62,7 +69,7 @@ function Daily() {
       firm_id: firm!.id, employee_id, date, status: "present", check_in: null, check_out: null, is_late: false, ot_hours: 0, note: null,
       ...(prev ?? {}), ...patch,
     };
-    if ("check_in" in patch) next.is_late = isLate(next.check_in);
+    if ("check_in" in patch) next.is_late = isLate(next.check_in, employee_id);
     if (next.check_in === "") next.check_in = null;
     if (next.check_out === "") next.check_out = null;
     const { id, ...payload } = next;
@@ -86,8 +93,8 @@ function Daily() {
     setBulk(true);
     const payload = unmarked.map((e) => ({
       firm_id: firm!.id, employee_id: e.id, date, status,
-      check_in: status === "present" && settings ? settings.shift_start.slice(0, 5) : null,
-      check_out: status === "present" && settings ? settings.shift_end.slice(0, 5) : null,
+      check_in: status === "present" && settings ? shiftOf(e.id).start : null,
+      check_out: status === "present" && settings ? shiftOf(e.id).end : null,
     }));
     const { data, error } = await supabase.from("attendance").upsert(payload, { onConflict: "employee_id,date" }).select();
     setBulk(false);
@@ -176,7 +183,7 @@ function Daily() {
                       <div role="radiogroup" aria-label={`Status for ${e.full_name}`} className="inline-flex rounded-lg bg-canvas p-0.5 ring-1 ring-line">
                         {MARKABLE.map((s) => (
                           <button key={s} role="radio" aria-checked={a?.status === s} title={STATUS[s].label}
-                            onClick={() => save(e.id, { status: s, ...(s === "present" && !a?.check_in ? { check_in: settings.shift_start.slice(0, 5) } : {}) })}
+                            onClick={() => save(e.id, { status: s, ...(s === "present" && !a?.check_in ? { check_in: shiftOf(e.id).start } : {}) })}
                             className={cx("h-8 min-w-[38px] rounded-md px-2 text-[12px] font-semibold transition-colors cursor-pointer",
                               a?.status === s ? "text-white shadow-sm" : "text-ink-3 hover:text-ink hover:bg-white")}
                             style={a?.status === s ? { background: STATUS[s].color } : undefined}>

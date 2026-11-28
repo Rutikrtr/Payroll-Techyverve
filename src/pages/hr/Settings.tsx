@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { CalendarDays, Plus, Save, Trash2 } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import { useAuth } from "../../lib/auth";
-import type { CustomComponent, FirmSettings, Holiday, PtSlab, SlipTemplate } from "../../lib/types";
+import type { CustomComponent, FirmSettings, Holiday, PtSlab, Shift, SlipTemplate } from "../../lib/types";
 import { Button, cx, Empty, Field, IconButton, PageHeader, Skeleton, Switch, Tabs, useToast } from "../../components/ui";
 import { useSettings } from "../../lib/hooks";
 import { Loans, PayHeads } from "./PayHeadsLoans";
@@ -29,6 +29,7 @@ export default function Settings() {
   const [params, setParams] = useSearchParams();
   const tab = (params.get("tab") as Tab) || "attendance";
   const { settings, setSettings } = useSettings();
+  const { firm: myFirm } = useAuth();
   const [saved, setSaved] = useState<FirmSettings | null>(null);
   const [busy, setBusy] = useState(false);
   const toast = useToast();
@@ -84,6 +85,7 @@ export default function Settings() {
               <Field label="Minimum hours for a full day" hint="QR check-out before this counts as a half day"><input min={0} max={24} step={0.5} {...num("half_day_min_hours")} /></Field>
             </div>
           </Card>
+          {myFirm?.shift_wise && <Card title="Shifts" description="Give each employee a shift in Employees. Late is checked against that employee's shift start + grace."><ShiftsEditor s={s} up={up} /></Card>}
           <Card title="Leave & unmarked days">
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Paid leaves allowed per month" hint="Paid leave beyond this becomes loss of pay"><input min={0} step={0.5} {...num("paid_leaves_per_month")} /></Field>
@@ -283,6 +285,35 @@ function PtRules({ s, up, num }: { s: FirmSettings; up: (p: Partial<FirmSettings
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+/** Shift list for shift-wise clients: name, start, end, late grace. */
+function ShiftsEditor({ s, up }: { s: FirmSettings; up: (p: Partial<FirmSettings>) => void }) {
+  const shifts = s.shifts ?? [];
+  const set = (i: number, p: Partial<Shift>) => up({ shifts: shifts.map((x, j) => (j === i ? { ...x, ...p } : x)) });
+  const add = () => up({ shifts: [...shifts, { id: crypto.randomUUID().slice(0, 8), name: shifts.length ? `Shift ${shifts.length + 1}` : "General", start: s.shift_start.slice(0, 5), end: s.shift_end.slice(0, 5), grace: s.late_grace_minutes }] });
+  return (
+    <div className="space-y-3">
+      {shifts.length === 0 && <p className="text-[13px] text-ink-3">No shifts yet. Add your first shift, e.g. Morning 07:00–15:00 or General 09:30–18:30.</p>}
+      {shifts.length > 0 && (
+        <div className="overflow-hidden rounded-xl ring-1 ring-line">
+          <table className="w-full text-[13px]">
+            <thead><tr><th className="th">Shift name</th><th className="th">Start</th><th className="th">End</th><th className="th">Late grace (min)</th><th className="th w-10" /></tr></thead>
+            <tbody>{shifts.map((x, i) => (
+              <tr key={x.id}>
+                <td className="td"><input className="input h-9" value={x.name} onChange={(e) => set(i, { name: e.target.value })} /></td>
+                <td className="td"><input className="input h-9" type="time" value={x.start} onChange={(e) => set(i, { start: e.target.value })} /></td>
+                <td className="td"><input className="input h-9" type="time" value={x.end} onChange={(e) => set(i, { end: e.target.value })} /></td>
+                <td className="td"><input className="input num h-9" type="number" min={0} value={x.grace} onChange={(e) => set(i, { grace: Number(e.target.value) || 0 })} /></td>
+                <td className="td"><IconButton label="Remove shift" onClick={() => up({ shifts: shifts.filter((_, j) => j !== i) })}><Trash2 className="size-4" /></IconButton></td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
+      )}
+      <Button size="sm" variant="secondary" icon={<Plus className="size-4" />} onClick={add}>Add shift</Button>
     </div>
   );
 }

@@ -47,7 +47,7 @@ export default function MeHome() {
           <ThemeButton className="absolute right-0 top-0 sm:hidden" />
           <p className="text-[13px] text-ink-3">{greeting()}</p>
           <h1 className="mt-0.5 text-[30px] font-medium leading-[1.1] tracking-[-0.03em]">Hi, {callName(me.full_name)}</h1>
-          <p className="mt-1.5 text-[15px] font-medium text-wine-700">{firm?.name}</p>
+          <p className="mt-1.5 text-[15px] font-medium text-wine-700">{firm?.short_name || firm?.name}</p>
           <p className="mt-0.5 text-[13px] text-ink-3">{me.emp_code}{me.designation ? ` · ${me.designation}` : ""}{me.branches?.name ? ` · ${me.branches.name}` : ""}</p>
         </div>
         {tab !== "today" && <h1 className="mb-4 flex items-center justify-between text-[24px] font-medium tracking-[-0.02em] sm:hidden"><span>{tab === "attendance" ? "My attendance" : tab === "holidays" ? "Holidays" : tab === "requests" ? "Leave & claims" : "Payslips"}</span><ThemeButton /></h1>}

@@ -10,6 +10,7 @@ import { dateLabel, initials, money } from "../../lib/format";
 import { monthlyGross } from "../../lib/payroll";
 
 type Draft = Partial<Employee>;
+const BANK_DESIGNATIONS = ["Chief Executive Officer", "General Manager", "Deputy Manager", "Department Head", "Branch Officer", "Accountant", "Cashier", "Clerk", "Record Keeper", "Peon", "Security Guard", "Driver"];
 const blank: Draft = {
   emp_code: "", full_name: "", email: "", phone: "", designation: "", department: "", date_of_joining: "", date_of_exit: "",
   gender: "", date_of_birth: "", address: "", qualification: "", work_type: "",
@@ -133,7 +134,7 @@ export default function Employees() {
                       <td className="td">
                         <div className="flex items-center gap-3">
                           <div className="flex size-9 items-center justify-center rounded-full bg-wine-50 text-[12px] font-semibold text-wine-700">{initials(e.full_name)}</div>
-                          <div><Link to={`/app/employees/${e.id}`} className="font-medium hover:text-wine-700 hover:underline">{e.full_name}</Link><div className="text-[12px] text-ink-3">{e.emp_code} · {e.designation || "—"}</div></div>
+                          <div><Link to={`/app/employees/${e.id}`} className="font-medium hover:text-wine-700 hover:underline">{e.full_name}</Link>{e.name_mr && <div className="text-[13px] text-ink-2" lang="mr">{e.name_mr}</div>}<div className="text-[12px] text-ink-3">{e.emp_code} · {e.designation || "—"}</div></div>
                         </div>
                       </td>
                       <td className="td text-ink-2">{multi ? branchName(e.branch_id) : e.department || "—"}</td>
@@ -157,6 +158,7 @@ export default function Employees() {
           <form id="emp" onSubmit={save} className="space-y-7">
             <Group title="Basic details">
               <Field label="Full name *"><input className="input" required {...set("full_name")} /></Field>
+              {firm?.language === "en_mr" && <Field label="Name in Marathi *" hint="मराठीत नाव"><input className="input" required lang="mr" {...set("name_mr")} /></Field>}
               <Field label="Employee ID *" hint={draft.id ? "Permanent. It can never be changed." : "Permanent once saved."}><input className="input uppercase" required disabled={!!draft.id} {...set("emp_code")} /></Field>
               <Field label="Email"><input className="input" type="email" {...set("email")} /></Field>
               <Field label="Phone"><input className="input" type="tel" {...set("phone")} /></Field>
@@ -168,7 +170,14 @@ export default function Employees() {
               <Field label="Address"><input className="input" {...set("address")} /></Field>
             </Group>
             <Group title="Job">
-              <Field label="Designation"><input className="input" {...set("designation")} /></Field>
+              <Field label="Designation"><input className="input" list="desigs" {...set("designation")} />
+                <datalist id="desigs">{[...new Set([...(firm?.org_type === "bank" ? BANK_DESIGNATIONS : []), ...(employees ?? []).map((e) => e.designation).filter(Boolean) as string[]])].map((d) => <option key={d} value={d} />)}</datalist>
+              </Field>
+              {firm?.shift_wise && (
+                <Field label="Shift" hint={(settings?.shifts ?? []).length ? undefined : "Create shifts in Settings → Attendance rules"}>
+                  <select className="input" {...set("shift_id")}><option value="">Default shift</option>{(settings?.shifts ?? []).map((x) => <option key={x.id} value={x.id}>{x.name} ({x.start}–{x.end})</option>)}</select>
+                </Field>
+              )}
               <Field label="Department"><input className="input" list="depts" {...set("department")} />
                 <datalist id="depts">{[...new Set((employees ?? []).map((e) => e.department).filter(Boolean))].map((d) => <option key={d!} value={d!} />)}</datalist>
               </Field>

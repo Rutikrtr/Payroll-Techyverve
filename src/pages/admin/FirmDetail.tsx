@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, KeyRound, Pencil, Power, Trash2 } from "lucide-react";
+import { ArrowLeft, KeyRound, Pencil, Plus, Power, Trash2, UserCog } from "lucide-react";
 import { supabase, adminFirm } from "../../lib/supabase";
 import type { Firm } from "../../lib/types";
 import { Badge, Button, Field, Modal, PageHeader, Skeleton, useToast } from "../../components/ui";
@@ -90,7 +90,11 @@ export default function FirmDetail() {
 
       <div className="grid gap-4 lg:grid-cols-3">
         <section className="card p-5"><h2 className="eyebrow mb-2">Company</h2><dl className="text-[14px]">
-          <Row k="Workspace" v={firm.multi_branch ? "Multi-branch" : "Single branch"} /><Row k="Firm code" v={firm.code} />
+          <Row k="Workspace" v={firm.multi_branch ? "Multi-branch" : "Single branch"} /><Row k="Firm code" v={firm.code} /><Row k="Short name" v={firm.short_name} />
+          <Row k="Client type" v={firm.org_type === "bank" ? "Bank / credit society" : "General business"} />
+          <Row k="Shifts" v={firm.shift_wise ? "Shift-wise (per employee)" : "One shift"} />
+          <Row k="Language" v={firm.language === "en_mr" ? "English + Marathi" : "English"} />
+          <Row k="Admin logins" v={firm.multi_admin ? "Multiple" : "One"} />
           <Row k="Features" v={FEATURES.filter((ft) => firm.features?.[ft.key]).map((ft) => ft.title).join(", ") || "Core payroll only"} />
           <Row k="Legal name" v={firm.legal_name} /><Row k="Industry" v={firm.industry} />
           <Row k="Address" v={[firm.address, firm.city, firm.state, firm.pincode].filter(Boolean).join(", ")} /><Row k="Country" v={firm.country} />
@@ -102,6 +106,8 @@ export default function FirmDetail() {
           <Row k="HR login" v={firm.hr_email} /><Row k="Contact" v={firm.contact_name} /><Row k="Email" v={firm.contact_email} /><Row k="Phone" v={firm.contact_phone} />
         </dl></section>
       </div>
+
+      {firm.multi_admin && <Admins firmId={firm.id} />}
 
       <section className="card mt-4 flex flex-col gap-3 border border-rose-100 p-5 sm:flex-row sm:items-center sm:justify-between">
         <div><h2 className="text-[15px] font-medium text-bad">Delete firm</h2><p className="text-[13px] text-ink-3">Permanently removes the firm, its HR login, employees, attendance and payslips.</p></div>
@@ -123,5 +129,61 @@ export default function FirmDetail() {
         <Field label={`Type "${firm.name}" to confirm`}><input className="input" value={confirm} onChange={(e) => setConfirm(e.target.value)} /></Field>
       </Modal>
     </>
+  );
+}
+
+type AdminLogin = { id: string; name: string | null; login: string; email: string; main: boolean };
+
+/** Extra admin logins for clients with "Multiple admins" (only the super admin manages them). */
+function Admins({ firmId }: { firmId: string }) {
+  const toast = useToast();
+  const [list, setList] = useState<AdminLogin[] | null>(null);
+  const [add, setAdd] = useState<{ login: string; name: string; password: string } | null>(null);
+  const [pw, setPw] = useState<{ a: AdminLogin; password: string } | null>(null);
+  const [del, setDel] = useState<AdminLogin | null>(null);
+  const [busy, setBusy] = useState(false);
+  const load = () => adminFirm<{ admins: AdminLogin[] }>({ action: "list_admins", firm_id: firmId }).then((r) => setList(r.admins)).catch((e) => toast("error", e.message));
+  useEffect(() => { load(); }, [firmId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const run = async (body: Record<string, unknown>, ok: string, done: () => void) => {
+    setBusy(true);
+    try { await adminFirm(body); toast("ok", ok); done(); load(); } catch (e) { toast("error", (e as Error).message); }
+    setBusy(false);
+  };
+  return (
+    <section className="card mt-4 p-5">
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <div><h2 className="flex items-center gap-2 text-[15px] font-medium"><UserCog className="size-4 text-wine-700" />Admin logins</h2><p className="text-[13px] text-ink-3">Everyone here signs in to the same admin screens.</p></div>
+        <Button size="sm" icon={<Plus className="size-4" />} onClick={() => setAdd({ login: "", name: "", password: "" })}>Add admin</Button>
+      </div>
+      {!list ? <Skeleton className="h-20" /> : (
+        <ul className="divide-y divide-line">
+          {list.map((a) => (
+            <li key={a.id} className="flex items-center justify-between gap-3 py-2.5">
+              <div className="min-w-0"><div className="font-medium">{a.name || a.login} {a.main && <Badge tone="wine">Main</Badge>}</div><div className="truncate font-mono text-[12px] text-ink-3">{a.login}</div></div>
+              <div className="flex shrink-0 gap-2">
+                <Button size="sm" variant="secondary" icon={<KeyRound className="size-4" />} onClick={() => setPw({ a, password: "" })}>Password</Button>
+                {!a.main && <Button size="sm" variant="danger" icon={<Trash2 className="size-4" />} onClick={() => setDel(a)}>Remove</Button>}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Modal open={!!add} onClose={() => setAdd(null)} title="Add admin login"
+        footer={<><Button variant="secondary" onClick={() => setAdd(null)}>Cancel</Button><Button type="submit" form="add-admin" loading={busy}>Add admin</Button></>}>
+        {add && <form id="add-admin" className="space-y-4" onSubmit={(e) => { e.preventDefault(); run({ action: "add_admin", firm_id: firmId, ...add }, "Admin login added", () => setAdd(null)); }}>
+          <Field label="Name"><input className="input" value={add.name} onChange={(e) => setAdd({ ...add, name: e.target.value })} placeholder="Accounts Manager" /></Field>
+          <Field label="Login ID *" hint="e.g. acme-accounts"><input className="input lowercase" required value={add.login} onChange={(e) => setAdd({ ...add, login: e.target.value.toLowerCase() })} autoComplete="off" /></Field>
+          <Field label="Password *" hint="8+ characters"><input className="input" required minLength={8} value={add.password} onChange={(e) => setAdd({ ...add, password: e.target.value })} autoComplete="new-password" /></Field>
+        </form>}
+      </Modal>
+      <Modal open={!!pw} onClose={() => setPw(null)} title="Set password" description={pw ? pw.a.login : ""}
+        footer={<><Button variant="secondary" onClick={() => setPw(null)}>Cancel</Button><Button type="submit" form="admin-pw" loading={busy}>Update password</Button></>}>
+        {pw && <form id="admin-pw" onSubmit={(e) => { e.preventDefault(); run({ action: "reset_password", firm_id: firmId, user_id: pw.a.id, password: pw.password }, "Password updated", () => setPw(null)); }}>
+          <Field label="New password" hint="8+ characters"><input className="input" required minLength={8} value={pw.password} onChange={(e) => setPw({ ...pw, password: e.target.value })} autoComplete="new-password" /></Field>
+        </form>}
+      </Modal>
+      <Modal open={!!del} onClose={() => setDel(null)} title="Remove admin login?" description={del ? `${del.login} will no longer be able to sign in.` : ""}
+        footer={<><Button variant="secondary" onClick={() => setDel(null)}>Cancel</Button><Button className="!bg-bad !text-white" loading={busy} onClick={() => run({ action: "remove_admin", firm_id: firmId, user_id: del!.id }, "Admin login removed", () => setDel(null))}>Remove</Button></>}>{null}</Modal>
+    </section>
   );
 }

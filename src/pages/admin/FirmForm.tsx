@@ -8,7 +8,7 @@ export type FirmDraft = Partial<Firm>;
 export const emptyFirm: FirmDraft = {
   name: "", code: "", multi_branch: false, legal_name: "", industry: "", address: "", city: "", state: "", pincode: "", country: "India",
   gstin: "", pan: "", tan: "", pf_code: "", esi_code: "", contact_name: "", contact_email: "", contact_phone: "",
-  hr_email: "", employee_limit: 50, features: {},
+  hr_email: "", employee_limit: 50, features: {}, short_name: "", org_type: "general", shift_wise: false, language: "en", multi_admin: false,
 };
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -16,6 +16,22 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
     <fieldset className="space-y-4">
       <legend className="eyebrow mb-3">{title}</legend>
       <div className="grid gap-4 sm:grid-cols-2">{children}</div>
+    </fieldset>
+  );
+}
+
+function Choice<T extends string | boolean>({ title, value, onPick, options }: { title: string; value: T; onPick: (v: T) => void; options: [T, string, string][] }) {
+  return (
+    <fieldset>
+      <legend className="eyebrow mb-3">{title}</legend>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {options.map(([v, t, d]) => (
+          <button key={String(v)} type="button" aria-pressed={value === v} onClick={() => onPick(v)}
+            className={`rounded-xl p-4 text-left ring-1 transition-all cursor-pointer ${value === v ? "bg-wine-50 ring-2 ring-wine-600" : "bg-white ring-line hover:ring-ink-4"}`}>
+            <div className="font-medium">{t}</div><div className="mt-1 text-[12px] text-ink-3">{d}</div>
+          </button>
+        ))}
+      </div>
     </fieldset>
   );
 }
@@ -41,6 +57,22 @@ export default function FirmForm({ value, onChange, showHr }: { value: FirmDraft
           ))}
         </div>
       </fieldset>
+      <Choice title="Client type" value={(value.org_type ?? "general") as "general" | "bank"} onPick={(v) => onChange({ ...value, org_type: v })} options={[
+        ["general", "General business", "Standard pay heads. Set up deductions in Settings."],
+        ["bank", "Bank / credit society", creating ? "Starts with DA, Medical, Travel, Bonus, PF, LIC, Insurance, Society deduction and Maharashtra PT slabs." : "Banking pay heads and PT slabs (applied when the client was created)."],
+      ]} />
+      <Choice title="Attendance shifts" value={!!value.shift_wise} onPick={(v) => onChange({ ...value, shift_wise: v })} options={[
+        [false, "One shift for everyone", "Same start time and late rule for all employees."],
+        [true, "Shift-wise", "HR creates shifts (Morning, General…) and gives each employee their own shift. Late is checked per shift."],
+      ]} />
+      <Choice title="Language" value={(value.language ?? "en") as "en" | "en_mr"} onPick={(v) => onChange({ ...value, language: v })} options={[
+        ["en", "English", "Employee names in English only."],
+        ["en_mr", "English + Marathi", "Software stays in English; each employee also has their name in Marathi (required)."],
+      ]} />
+      <Choice title="Admin logins" value={!!value.multi_admin} onPick={(v) => onChange({ ...value, multi_admin: v })} options={[
+        [false, "One admin", "A single admin login for this client."],
+        [true, "Multiple admins", "You can add more admin logins from the client page. All see the same screens."],
+      ]} />
       <Section title="Company">
         <Field label="Firm name *"><input className="input" required {...f("name")} placeholder="Acme Solutions"
           onChange={(e) => onChange({ ...value, name: e.target.value, ...(creating && !codeTouched.current ? { code: e.target.value.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 12) } : {}) })} /></Field>
@@ -48,6 +80,7 @@ export default function FirmForm({ value, onChange, showHr }: { value: FirmDraft
           <input className="input lowercase" required pattern="[a-z0-9]{2,12}" title="2–12 lowercase letters or digits" disabled={!creating}
             value={value.code ?? ""} onChange={(e) => { codeTouched.current = true; onChange({ ...value, code: e.target.value.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 12) }); }} />
         </Field>
+        <Field label="Short name" hint="Shown in the app where the full name is too long"><input className="input" {...f("short_name")} placeholder="Acme" /></Field>
         <Field label="Legal name"><input className="input" {...f("legal_name")} placeholder="Acme Solutions Pvt. Ltd." /></Field>
         <Field label="Industry"><input className="input" {...f("industry")} placeholder="IT Services" /></Field>
         <Field label="Employee limit" hint="Maximum active employees on this plan"><input className="input num" type="number" min={1} {...f("employee_limit")} /></Field>
@@ -88,8 +121,8 @@ export default function FirmForm({ value, onChange, showHr }: { value: FirmDraft
         </div>
       </fieldset>
       {showHr && (
-        <Section title="HR login (one per firm)">
-          <Field label="HR login email *"><input className="input" type="email" required {...f("hr_email")} autoComplete="off" /></Field>
+        <Section title="Main admin login">
+          <Field label="Admin login ID *" hint="e.g. acme-admin (or an email)"><input className="input lowercase" required {...f("hr_email")} autoComplete="off" /></Field>
           <Field label="Initial password *" hint="8+ characters. Share it securely with the firm's HR.">
             <input className="input" type="text" required minLength={8} value={showHr.password} onChange={(e) => showHr.setPassword(e.target.value)} autoComplete="new-password" />
           </Field>

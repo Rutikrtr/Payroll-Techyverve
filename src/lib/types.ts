@@ -12,6 +12,7 @@ export interface Firm {
   contact_name: string | null; contact_email: string | null; contact_phone: string | null;
   hr_email: string; logo_url: string | null; employee_limit: number; status: "active" | "suspended"; created_at: string;
   features?: import("./features").Features | null;
+  short_name?: string | null; org_type?: "general" | "bank"; shift_wise?: boolean; language?: "en" | "en_mr"; multi_admin?: boolean;
 }
 
 /**
@@ -42,6 +43,7 @@ export interface FirmSettings {
   pt_enabled: boolean; pt_amount: number; pt_threshold: number;
   /** Optional slabs; when present they replace the flat amount/threshold. */
   pt_slabs?: PtSlab[] | null;
+  shifts?: Shift[] | null;
   tds_enabled: boolean; tds_rate: number;
   custom_components: CustomComponent[];
   slip_template: SlipTemplate; slip_accent: string; slip_show_bank: boolean; slip_show_attendance: boolean;
@@ -55,6 +57,7 @@ export interface Employee {
   bank_name: string | null; bank_account: string | null; ifsc: string | null;
   basic: number; hra: number; conveyance: number; special_allowance: number; other_allowance: number;
   pf_applicable: boolean; esi_applicable: boolean; status: "active" | "inactive"; branch_id: string | null;
+  shift_id?: string | null; name_mr?: string | null;
   gender?: "M" | "F" | "O" | "" | null; date_of_birth?: string | null; address?: string | null; qualification?: string | null;
   work_type?: "permanent" | "temporary" | "" | null;
 }
@@ -101,3 +104,5 @@ export interface Payslip {
 }
 
 export type PtSlab = { gender: "M" | "F" | "all"; from: number; to: number | null; amount: number };
+
+export type Shift = { id: string; name: string; start: string; end: string; grace: number };

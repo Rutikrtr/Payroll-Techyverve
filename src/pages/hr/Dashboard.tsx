@@ -82,7 +82,7 @@ export default function Dashboard() {
 
   if (emps.length === 0) return (
     <>
-      <PageHeader title={`Welcome to ${firm?.name}`} subtitle={dateStr} />
+      <PageHeader title={`Welcome to ${firm?.short_name || firm?.name}`} subtitle={firm?.short_name ? `${firm.name} · ${dateStr}` : dateStr} />
       <div className="card"><Empty icon={<Users className="size-6" />} title="Add your team to get started"
         body="Once employees are added you can mark daily attendance, configure deductions and generate monthly payslips."
         action={<Link to="/app/employees"><Button>Add employees</Button></Link>} /></div>
