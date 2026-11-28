@@ -1,12 +1,12 @@
 import { Suspense, useEffect, useState, type ReactNode } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
-import { Building, Building2, CalendarCheck, CalendarClock, Globe, FileText, ClipboardCheck, LayoutDashboard, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Settings, Sparkles, Users, X } from "lucide-react";
+import { Building, Building2, CalendarCheck, CalendarClock, ChevronDown, Database, Globe, FileText, ClipboardCheck, LayoutDashboard, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Settings, Sparkles, Users, X } from "lucide-react";
 import { useAuth } from "../lib/auth";
 import { cx, IconButton, Skeleton } from "./ui";
 import { initials } from "../lib/format";
 import { hasFeature, type FeatureKey } from "../lib/features";
 
-type Item = { to: string; label: string; icon: ReactNode; end?: boolean; multiOnly?: boolean; features?: FeatureKey[] };
+type Item = { to: string; label: string; icon: ReactNode; end?: boolean; multiOnly?: boolean; features?: FeatureKey[]; group?: "master" };
 
 const adminNav: Item[] = [
   { to: "/admin", label: "Overview", icon: <LayoutDashboard className="size-[18px]" />, end: true },
@@ -15,13 +15,14 @@ const adminNav: Item[] = [
 const hrNav: Item[] = [
   { to: "/app", label: "Dashboard", icon: <LayoutDashboard className="size-[18px]" />, end: true },
   { to: "/app/attendance", label: "Attendance", icon: <CalendarCheck className="size-[18px]" /> },
-  { to: "/app/employees", label: "Employees", icon: <Users className="size-[18px]" /> },
-  { to: "/app/branches", label: "Branches", icon: <Building className="size-[18px]" />, multiOnly: true },
   { to: "/app/requests", label: "Leave & claims", icon: <ClipboardCheck className="size-[18px]" />, features: ["leave", "reimbursements"] },
   { to: "/app/monthly", label: "Monthly inputs", icon: <CalendarClock className="size-[18px]" /> },
   { to: "/app/payroll", label: "Payroll & Slips", icon: <FileText className="size-[18px]" /> },
   { to: "/app/ai", label: "AI assistant", icon: <Sparkles className="size-[18px]" />, features: ["ai_assistant"] },
-  { to: "/app/settings", label: "Settings", icon: <Settings className="size-[18px]" /> },
+  // Master data (grouped in a dropdown)
+  { to: "/app/employees", label: "Employees", icon: <Users className="size-[18px]" />, group: "master" },
+  { to: "/app/branches", label: "Branches", icon: <Building className="size-[18px]" />, multiOnly: true, group: "master" },
+  { to: "/app/settings", label: "Settings", icon: <Settings className="size-[18px]" />, group: "master" },
 ];
 
 function LogoMark() {
@@ -75,6 +76,21 @@ export default function Layout() {
   }, [profile?.role]);
   const name = profile?.role === "superadmin" ? (profile.full_name || "Super Admin") : (firm?.name ?? "");
 
+  const master = nav.filter((n) => n.group === "master");
+  const masterActive = master.some((n) => loc.pathname.startsWith(n.to));
+  const [masterOpen, setMasterOpen] = useState(masterActive);
+  useEffect(() => { if (masterActive) setMasterOpen(true); }, [masterActive]);
+  const link = (n: Item, mini: boolean) => (
+    <NavLink key={n.to} to={n.to} end={n.end} onClick={() => setOpen(false)} title={mini ? n.label : undefined} aria-label={mini ? n.label : undefined}
+      className={({ isActive }) => cx(
+        "group flex h-10 items-center rounded-lg text-[14px] transition-all",
+        mini ? "justify-center" : "gap-3 px-3",
+        isActive ? "nav-active text-white" : "text-white/65 hover:bg-white/[.07] hover:text-white",
+      )}>
+      {n.icon}{!mini && n.label}
+    </NavLink>
+  );
+
   /** mini = desktop collapsed rail (icons only). The mobile drawer is always full width. */
   const sidebar = (mini: boolean) => (
     <div className="sidebar-gloss relative flex h-full flex-col text-white">
@@ -95,15 +111,23 @@ export default function Layout() {
         )}
       </div>
       <nav className={cx("flex-1 space-y-1 overflow-y-auto py-3", mini ? "px-2" : "px-3")} aria-label="Main">
-        {nav.map((n) => (
-          <NavLink key={n.to} to={n.to} end={n.end} onClick={() => setOpen(false)} title={mini ? n.label : undefined} aria-label={mini ? n.label : undefined}
-            className={({ isActive }) => cx(
-              "group flex h-10 items-center rounded-lg text-[14px] transition-all",
-              mini ? "justify-center" : "gap-3 px-3",
-              isActive ? "nav-active text-white" : "text-white/65 hover:bg-white/[.07] hover:text-white",
-            )}>
-            {n.icon}{!mini && n.label}
-          </NavLink>
+        {nav.filter((n) => !n.group).map((n) => link(n, mini))}
+        {master.length > 0 && (mini ? (
+          <div className="mt-2 space-y-1 border-t border-white/10 pt-2">{master.map((n) => link(n, true))}</div>
+        ) : (
+          <div>
+            <button type="button" onClick={() => setMasterOpen(!masterOpen)} aria-expanded={masterOpen}
+              className={cx("flex h-10 w-full cursor-pointer items-center gap-3 rounded-lg px-3 text-[14px] transition-all",
+                masterActive && !masterOpen ? "bg-white/[.08] text-white" : "text-white/65 hover:bg-white/[.07] hover:text-white")}>
+              <Database className="size-[18px]" />Master data
+              <ChevronDown className={cx("ml-auto size-4 transition-transform duration-200", masterOpen && "rotate-180")} />
+            </button>
+            <div className={cx("grid transition-[grid-template-rows] duration-200", masterOpen ? "grid-rows-[1fr]" : "grid-rows-[0fr]")}>
+              <div className="overflow-hidden">
+                <div className="ml-[22px] mt-1 space-y-1 border-l border-white/10 pl-2.5">{master.map((n) => link(n, false))}</div>
+              </div>
+            </div>
+          </div>
         ))}
       </nav>
       {!mini && (
