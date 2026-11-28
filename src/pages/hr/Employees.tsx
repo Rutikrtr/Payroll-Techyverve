@@ -184,8 +184,9 @@ export default function Employees() {
               <Field label="Date of joining"><input className="input" type="date" {...set("date_of_joining")} /></Field>
               <Field label="Date of exit" hint="Leave empty if still employed"><input className="input" type="date" {...set("date_of_exit")} /></Field>
               <Field label="Work type">
-                <select className="input" {...set("work_type")}><option value="">—</option><option value="permanent">Permanent</option><option value="temporary">Temporary</option></select>
+                <select className="input" {...set("work_type")}><option value="">—</option><option value="permanent">Permanent</option><option value="probation">Probation</option><option value="temporary">Temporary</option></select>
               </Field>
+              {draft.work_type === "probation" && <Field label="Probation ends on" hint="Change type to Permanent after this date"><input className="input" type="date" {...set("probation_end")} /></Field>}
               {multi && (
                 <Field label="Branch *" hint={lockedBranch ? "To change branch, use Transfer on the employee's page" : branches.length ? "Employee checks in with this branch's QR" : "Create a branch first under Branches"}>
                   <select className="input" required disabled={lockedBranch} value={draft.branch_id ?? ""} onChange={(e) => setDraft({ ...draft, branch_id: e.target.value || null })}>

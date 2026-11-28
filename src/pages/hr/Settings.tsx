@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { CalendarDays, Plus, Save, Trash2 } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import { useAuth } from "../../lib/auth";
-import type { CustomComponent, FirmSettings, Holiday, PtSlab, Shift, SlipTemplate } from "../../lib/types";
+import type { CustomComponent, FirmSettings, Holiday, LeavePolicy, LeaveRule, PtSlab, Shift, SlipTemplate } from "../../lib/types";
 import { Button, cx, Empty, Field, IconButton, PageHeader, Skeleton, Switch, Tabs, useToast } from "../../components/ui";
 import { useSettings } from "../../lib/hooks";
 import { Loans, PayHeads } from "./PayHeadsLoans";
@@ -86,9 +86,9 @@ export default function Settings() {
             </div>
           </Card>
           {myFirm?.shift_wise && <Card title="Shifts" description="Give each employee a shift in Employees. Late is checked against that employee's shift start + grace."><ShiftsEditor s={s} up={up} /></Card>}
-          <Card title="Leave & unmarked days">
+          <Card title="Paid leave" description="How many paid leave days each type of employee gets. Leave beyond this becomes loss of pay."><LeavePolicyEditor s={s} up={up} /></Card>
+          <Card title="Unmarked days">
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Paid leaves allowed per month" hint="Paid leave beyond this becomes loss of pay"><input min={0} step={0.5} {...num("paid_leaves_per_month")} /></Field>
               <Field label="Treat unmarked working days as">
                 <select className="input" value={s.unmarked_as} onChange={(e) => up({ unmarked_as: e.target.value as FirmSettings["unmarked_as"] })}>
                   <option value="absent">Absent (loss of pay)</option><option value="present">Present (paid)</option>
@@ -314,6 +314,35 @@ function ShiftsEditor({ s, up }: { s: FirmSettings; up: (p: Partial<FirmSettings
         </div>
       )}
       <Button size="sm" variant="secondary" icon={<Plus className="size-4" />} onClick={add}>Add shift</Button>
+    </div>
+  );
+}
+
+/** Paid leave by employee type: per month, or a yearly quota (e.g. 12 days a year) that resets in January or April. */
+function LeavePolicyEditor({ s, up }: { s: FirmSettings; up: (p: Partial<FirmSettings>) => void }) {
+  const base = Number(s.paid_leaves_per_month) || 0;
+  const p = s.leave_policy ?? {};
+  const perm = p.permanent ?? { mode: "monthly" as const, days: base };
+  const prob = p.probation ?? { mode: "monthly" as const, days: 0 };
+  const set = (patch: Partial<LeavePolicy>) => up({ leave_policy: { year_start: p.year_start ?? 1, permanent: perm, probation: prob, ...patch } });
+  const row = (label: string, desc: string, r: LeaveRule, key: "permanent" | "probation") => (
+    <div className="grid items-end gap-3 rounded-xl p-4 ring-1 ring-line sm:grid-cols-[1fr_180px_140px]">
+      <div><div className="text-[14px] font-medium">{label}</div><div className="text-[12px] text-ink-3">{desc}</div></div>
+      <Field label="Given"><select className="input" value={r.mode} onChange={(e) => set({ [key]: { ...r, mode: e.target.value as LeaveRule["mode"] } })}><option value="monthly">Every month</option><option value="yearly">Per year (quota)</option></select></Field>
+      <Field label={r.mode === "yearly" ? "Days per year" : "Days per month"}><input className="input num" type="number" min={0} step={0.5} value={r.days} onChange={(e) => set({ [key]: { ...r, days: Number(e.target.value) || 0 } })} /></Field>
+    </div>
+  );
+  const yearly = perm.mode === "yearly" || prob.mode === "yearly";
+  return (
+    <div className="space-y-3">
+      {row("Permanent employees", "Regular, confirmed staff", perm, "permanent")}
+      {row("Probation employees", "New joiners on probation (also used for temporary staff)", prob, "probation")}
+      {yearly && (
+        <Field label="Leave year starts in" hint="Yearly quotas reset on this date" className="max-w-xs">
+          <select className="input" value={p.year_start ?? 1} onChange={(e) => set({ year_start: Number(e.target.value) as 1 | 4 })}><option value={1}>January (Jan–Dec)</option><option value={4}>April (Apr–Mar)</option></select>
+        </Field>
+      )}
+      <p className="text-[12px] text-ink-3">Set each employee's type (Permanent / Probation) in Employees → Work type. Unused monthly leave does not carry forward; a yearly quota can be used any month until the year ends.</p>
     </div>
   );
 }

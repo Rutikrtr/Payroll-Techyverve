@@ -1,4 +1,4 @@
-import type { Attendance, Employee, FirmSettings, Holiday, Line, SlipSnapshot } from "./types";
+import type { Attendance, Employee, FirmSettings, Holiday, LeaveRule, Line, SlipSnapshot } from "./types";
 import { daysInMonth, parseYmd, ymd } from "./format";
 
 const r = (n: number) => Math.round(n);
@@ -11,6 +11,20 @@ export function dayKind(date: string, s: FirmSettings, holidaySet: Set<string>):
   if (holidaySet.has(date)) return "holiday";
   if (s.weekly_offs.includes(parseYmd(date).getDay())) return "week_off";
   return "working";
+}
+
+/** Paid-leave rule for an employee: by type (probation/temporary use the probation rule) or the old monthly setting. */
+export function leaveRule(s: FirmSettings, e: { work_type?: string | null }): LeaveRule {
+  const p = s.leave_policy ?? {};
+  const r = e.work_type === "probation" || e.work_type === "temporary" ? p.probation ?? p.permanent : p.permanent;
+  return r ? { mode: r.mode, days: Number(r.days) || 0 } : { mode: "monthly", days: Number(s.paid_leaves_per_month) || 0 };
+}
+
+/** First day of the leave year that contains this month (YYYY-MM-01). */
+export function leaveYearStart(s: FirmSettings, month: string) {
+  const ys = s.leave_policy?.year_start === 4 ? 4 : 1;
+  const d = parseYmd(month); const y = d.getMonth() + 1 >= ys ? d.getFullYear() : d.getFullYear() - 1;
+  return `${y}-${String(ys).padStart(2, "0")}-01`;
 }
 
 /** Professional tax for a month's gross: by slab (matching gender, or "all") when slabs are set, else the flat rule. */
@@ -26,7 +40,7 @@ export function professionalTax(s: FirmSettings, gross: number, gender?: string 
 export interface LoanDue { id: string; name: string; amount: number }
 
 /** Per-employee inputs beyond the salary structure: pay head amounts and loan EMIs due. */
-export interface SlipExtras { headAmounts?: Map<string, number>; loans?: LoanDue[] }
+export interface SlipExtras { headAmounts?: Map<string, number>; loans?: LoanDue[]; /** paid leave days already taken this leave year, before this month */ paidLeaveBefore?: number }
 
 /**
  * Month's deduction for a loan: nothing before the start month or once stopped. With a total amount it stops when
@@ -73,7 +87,9 @@ export function computeSlip(
   }
 
   const basis = s.lop_basis === "calendar" ? total : s.lop_basis === "fixed30" ? 30 : workingDays;
-  const excessLeave = Math.max(0, paidLeave - Number(s.paid_leaves_per_month));
+  const rule = leaveRule(s, e);
+  const allowance = rule.mode === "yearly" ? Math.max(0, rule.days - (extras.paidLeaveBefore ?? 0)) : rule.days;
+  const excessLeave = Math.max(0, paidLeave - allowance);
   const latePenalty = s.lates_per_half_day > 0 ? Math.floor(lates / s.lates_per_half_day) * 0.5 : 0;
   const lop = Math.min(basis, absent + unpaid + halfDays * 0.5 + excessLeave + latePenalty + notEmployed);
   const paid = Math.max(0, basis - lop);

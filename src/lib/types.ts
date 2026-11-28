@@ -44,6 +44,7 @@ export interface FirmSettings {
   /** Optional slabs; when present they replace the flat amount/threshold. */
   pt_slabs?: PtSlab[] | null;
   shifts?: Shift[] | null;
+  leave_policy?: LeavePolicy | null;
   tds_enabled: boolean; tds_rate: number;
   custom_components: CustomComponent[];
   slip_template: SlipTemplate; slip_accent: string; slip_show_bank: boolean; slip_show_attendance: boolean;
@@ -59,7 +60,7 @@ export interface Employee {
   pf_applicable: boolean; esi_applicable: boolean; status: "active" | "inactive"; branch_id: string | null;
   shift_id?: string | null; name_mr?: string | null;
   gender?: "M" | "F" | "O" | "" | null; date_of_birth?: string | null; address?: string | null; qualification?: string | null;
-  work_type?: "permanent" | "temporary" | "" | null;
+  work_type?: "permanent" | "probation" | "temporary" | "" | null; probation_end?: string | null;
 }
 
 export interface Branch {
@@ -106,3 +107,7 @@ export interface Payslip {
 export type PtSlab = { gender: "M" | "F" | "all"; from: number; to: number | null; amount: number };
 
 export type Shift = { id: string; name: string; start: string; end: string; grace: number };
+
+export type LeaveRule = { mode: "monthly" | "yearly"; days: number };
+/** Paid leave per employee type. year_start: 1 = January, 4 = April (yearly quotas reset then). */
+export type LeavePolicy = { year_start?: 1 | 4; permanent?: LeaveRule; probation?: LeaveRule };

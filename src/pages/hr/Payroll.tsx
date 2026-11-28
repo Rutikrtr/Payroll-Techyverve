@@ -8,7 +8,7 @@ import { Badge, Button, Empty, Field, IconButton, Modal, PageHeader, Skeleton, u
 import { buildRegister, downloadRegisterXlsx } from "../../lib/register";
 import { isStaleChunkError, reloadForNewVersion } from "../../lib/staleChunk";
 import { useSettings } from "../../lib/hooks";
-import { computeSlip, loanDue, type SlipExtras } from "../../lib/payroll";
+import { computeSlip, leaveYearStart, loanDue, type SlipExtras } from "../../lib/payroll";
 import { hasFeature } from "../../lib/features";
 import { buildEcr, currentFy, downloadBankFile, downloadBlob, downloadEsi, downloadTdsRegister, fyLabel, fyMonths } from "../../lib/exports";
 import Payslip from "../../components/Payslip";
@@ -93,11 +93,19 @@ export default function Payroll() {
       supabase.from("loans").select("*").eq("closed", false).lte("start_month", month),
       supabase.from("loan_recoveries").select("loan_id, amount, run_id"),
     ]);
+    // Yearly leave quotas: paid leave already taken this leave year, before this month.
+    const ys = leaveYearStart(settings, month);
+    const usedBefore = new Map<string, number>();
+    if (ys < month) {
+      const { data: prior } = await supabase.from("attendance").select("employee_id").eq("status", "paid_leave").gte("date", ys).lt("date", month);
+      for (const x of prior ?? []) usedBefore.set(x.employee_id, (usedBefore.get(x.employee_id) ?? 0) + 1);
+    }
     // Balance before this month = principal minus everything recovered in other months (this month is recalculated).
     const recovered = new Map<string, number>();
     for (const x of recs ?? []) if (x.run_id !== existing?.id) recovered.set(x.loan_id, (recovered.get(x.loan_id) ?? 0) + Number(x.amount));
     const extrasFor = (empId: string): SlipExtras => ({
       headAmounts: new Map((amounts ?? []).filter((a) => a.employee_id === empId).map((a) => [a.head_id, Number(a.amount)])),
+      paidLeaveBefore: usedBefore.get(empId) ?? 0,
       loans: (loans ?? []).filter((l) => l.employee_id === empId)
         .map((l) => ({ id: l.id, name: l.name, amount: Math.round(loanDue(l, month, recovered.get(l.id) ?? 0)) }))
         .filter((l) => l.amount > 0),

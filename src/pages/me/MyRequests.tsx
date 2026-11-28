@@ -6,6 +6,7 @@ import { hasFeature } from "../../lib/features";
 import { Badge, Button, Empty, Field, Modal, Skeleton, useToast, type Tone } from "../../components/ui";
 import { dateLabel, firstOfMonth, money, monthLabel, today } from "../../lib/format";
 import { useSettings } from "../../lib/hooks";
+import { leaveRule, leaveYearStart } from "../../lib/payroll";
 import type { Employee } from "../../lib/types";
 
 export type LeaveReq = { id: string; from_date: string; to_date: string; kind: "paid" | "unpaid"; half_day?: boolean; reason: string | null; status: string; hr_note: string | null; created_at: string };
@@ -35,15 +36,17 @@ export default function MyRequests({ me }: { me: Employee }) {
       claimsOn ? supabase.from("reimbursements").select("*").eq("employee_id", me.id).order("claim_date", { ascending: false }).limit(50) : Promise.resolve({ data: [] }),
     ]);
     setLeaves((l as LeaveReq[]) ?? []); setClaims((c as Claim[]) ?? []);
-    if (leaveOn) {
-      // Paid leave taken this month = approved leave already in attendance (a paid half day counts 0.5).
-      const m = firstOfMonth(), next = new Date(new Date(m).getFullYear(), new Date(m).getMonth() + 1, 1);
+    if (leaveOn && settings) {
+      // Paid leave taken this month (or this leave year for a yearly quota) = approved leave in attendance; a paid half day counts 0.5.
+      const yearly = leaveRule(settings, me).mode === "yearly";
+      const m = yearly ? leaveYearStart(settings, firstOfMonth()) : firstOfMonth();
+      const cur = new Date(firstOfMonth()), next = new Date(cur.getFullYear(), cur.getMonth() + 1, 1);
       const end = `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, "0")}-01`;
       const { data: a } = await supabase.from("attendance").select("status, note").eq("employee_id", me.id).gte("date", m).lt("date", end);
       setUsed((a ?? []).reduce((t, r) => t + (r.status === "paid_leave" ? 1 : r.note === "Half-day leave (paid)" ? 0.5 : 0), 0));
     }
   }
-  useEffect(() => { load(); }, [me.id, leaveOn, claimsOn]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { load(); }, [me.id, leaveOn, claimsOn, settings]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function applyLeave(e: FormEvent) {
     e.preventDefault();
@@ -69,7 +72,9 @@ export default function MyRequests({ me }: { me: Employee }) {
     toast("ok", "Request cancelled"); load();
   }
 
-  const allowed = Number(settings?.paid_leaves_per_month ?? 0);
+  const rule = settings ? leaveRule(settings, me) : { mode: "monthly" as const, days: 0 };
+  const allowed = rule.days;
+  const period = rule.mode === "yearly" ? "this year" : "this month";
   const left = used == null ? null : Math.max(0, allowed - used);
   const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
   const balance = leaveOn && settings && left != null ? (
@@ -77,13 +82,13 @@ export default function MyRequests({ me }: { me: Employee }) {
       <div className="pointer-events-none absolute -right-12 -top-16 size-44 rounded-full bg-white/10 blur-2xl" aria-hidden />
       <div className="relative flex items-end justify-between gap-3">
         <div>
-          <div className="text-[13px] text-white/70">Paid leave left · {monthLabel(firstOfMonth())}</div>
+          <div className="text-[13px] text-white/70">Paid leave left · {rule.mode === "yearly" ? `leave year from ${monthLabel(leaveYearStart(settings!, firstOfMonth()))}` : monthLabel(firstOfMonth())}</div>
           <div className="num mt-1 font-display text-[40px] font-medium leading-none tracking-[-0.03em]">{fmt(left)}<span className="text-[18px] text-white/60"> / {fmt(allowed)} days</span></div>
         </div>
         <div className="num text-right text-[12px] text-white/70">Used {fmt(used!)}</div>
       </div>
       <div className="relative mt-4 h-2 overflow-hidden rounded-full bg-white/15"><div className="h-full rounded-full bg-[#fff8fa]" style={{ width: `${allowed ? (left / allowed) * 100 : 0}%` }} /></div>
-      <p className="relative mt-2 text-[12px] text-white/65">{allowed === 0 ? "Your company has no paid leave per month. Leave is unpaid." : left === 0 ? "No paid leave left this month. More leave is unpaid (salary cut)." : "Paid leave beyond this is unpaid (salary cut)."}</p>
+      <p className="relative mt-2 text-[12px] text-white/65">{allowed === 0 ? "No paid leave for your employee type. Leave is unpaid." : left === 0 ? `No paid leave left ${period}. More leave is unpaid (salary cut).` : "Paid leave beyond this is unpaid (salary cut)."}</p>
     </div>
   ) : null;
 
@@ -148,7 +153,7 @@ export default function MyRequests({ me }: { me: Employee }) {
         footer={<><Button variant="secondary" onClick={() => setLeave(null)}>Cancel</Button><Button type="submit" form="leave-form" loading={busy}>Send request</Button></>}>
         {leave && (
           <form id="leave-form" onSubmit={applyLeave} className="space-y-4">
-            {left != null && settings && <div className="flex items-center justify-between rounded-2xl bg-wine-50 px-4 py-3 text-[14px]"><span className="text-ink-2">Paid leave left this month</span><b className="num text-wine-700">{fmt(left)} of {fmt(allowed)}</b></div>}
+            {left != null && settings && <div className="flex items-center justify-between rounded-2xl bg-wine-50 px-4 py-3 text-[14px]"><span className="text-ink-2">Paid leave left {period}</span><b className="num text-wine-700">{fmt(left)} of {fmt(allowed)}</b></div>}
             <div className="grid grid-cols-2 gap-3">
               <Field label="From *"><input className="input" type="date" required value={leave.from} onChange={(e) => setLeave({ ...leave, from: e.target.value, to: leave.half || leave.to < e.target.value ? e.target.value : leave.to })} /></Field>
               <Field label="To *"><input className="input" type="date" required min={leave.from} disabled={leave.half} value={leave.to} onChange={(e) => setLeave({ ...leave, to: e.target.value })} /></Field>
