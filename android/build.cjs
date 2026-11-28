@@ -43,14 +43,14 @@ const ALIAS = "techyverve";
   Object.assign(manifest, {
     packageId: "com.techyverve.payroll",
     host: HOST,
-    name: "Techyverve Payroll",
-    launcherName: "Techyverve",
+    name: "Payverve",
+    launcherName: "Payverve",
     startUrl: "/",
     themeColor: manifest.themeColor, navigationColor: manifest.themeColor,
     enableNotifications: false,
     fallbackType: "customtabs",
     orientation: "portrait",
-    appVersionCode: 1, appVersionName: "1.0.0",
+    appVersionCode: 2, appVersionName: "1.1.0",
     signingKey: { path: KEYSTORE, alias: ALIAS },
   });
   // Bubblewrap only enables these features when asked; the scanner needs camera + location.
