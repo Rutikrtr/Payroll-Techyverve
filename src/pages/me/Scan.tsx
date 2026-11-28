@@ -3,7 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import jsQR from "jsqr";
 import { AlertCircle, ArrowLeft, Camera, CheckCircle2, Flashlight, FlashlightOff, Loader2, LogIn, LogOut, MapPin, QrCode, RotateCcw, X } from "lucide-react";
 import { supabase } from "../../lib/supabase";
-import { getFix, locationPermission, locationHelp } from "../../lib/location";
+import { getFix, locationPermission, locationHelp, type Fix } from "../../lib/location";
 import PortalLayout from "../../components/PortalLayout";
 import { Button } from "../../components/ui";
 
@@ -31,15 +31,34 @@ export default function Scan() {
   const sent = useRef(false);
   const lastCode = useRef<{ b: string; t: string } | null>(null);
   const [accuracy, setAccuracy] = useState<number | null>(null);
+  // Start GPS the moment the scanner opens, so the fix is usually ready by the time the QR is read.
+  const fixJob = useRef<{ at: number; p: Promise<Fix> } | null>(null);
+  const startFix = useCallback(() => {
+    const job = { at: Date.now(), p: getFix(setAccuracy) };
+    job.p.catch(() => { if (fixJob.current === job) fixJob.current = null; }); // a failed attempt is retried on scan
+    fixJob.current = job;
+    return job.p;
+  }, []);
+  const [locReady, setLocReady] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    locationPermission().then((p) => {
+      if (!alive || p === "denied") return;
+      startFix().then(() => alive && setLocReady(true)).catch(() => {});
+    });
+    return () => { alive = false; };
+  }, [startFix]);
 
   const submit = useCallback(async (b: string, t: string) => {
     if (sent.current) return; // one scan per visit (also guards React StrictMode double effects)
     sent.current = true;
     lastCode.current = { b, t };
-    setState("locating"); setAccuracy(null);
+    setState("locating");
     if ((await locationPermission()) === "denied") { setError(locationHelp("denied")); setState("error"); return; }
     let fix;
-    try { fix = await getFix(setAccuracy); }
+    // Reuse the fix started when the scanner opened (fresh for 2 minutes); otherwise get a new one.
+    const job = fixJob.current && Date.now() - fixJob.current.at < 120_000 ? fixJob.current.p : startFix();
+    try { fix = await job; }
     catch (e) { setError((e as Error).message); setState("error"); return; }
     setState("busy");
     const { data, error } = await supabase.rpc("scan_attendance", {
@@ -55,14 +74,14 @@ export default function Scan() {
     if (b && t) submit(b, t);
   }, [params, submit]);
 
-  function rescan() { sent.current = false; lastCode.current = null; setError(""); setResult(null); setState("camera"); }
+  function rescan() { sent.current = false; lastCode.current = null; setError(""); setResult(null); setState("camera"); if (!fixJob.current) startFix().then(() => setLocReady(true)).catch(() => {}); }
   function retry() { const c = lastCode.current; sent.current = false; setError(""); if (c) submit(c.b, c.t); else rescan(); }
 
   return (
     <PortalLayout subtitle="Scan attendance">
       <div className="mx-auto max-w-md">
         <Link to="/me" className="mb-4 hidden items-center sm:inline-flex gap-1.5 text-[13px] text-ink-3 hover:text-ink"><ArrowLeft className="size-4" />Back</Link>
-        {state === "camera" && <Camera_ onCode={(c) => { const p = parseQr(c); if (p) submit(p.b, p.t); else { setError("That isn't an attendance QR code."); setState("error"); } }} />}
+        {state === "camera" && <Camera_ loc={locReady ? "ready" : accuracy != null ? `±${accuracy} m` : "finding"} onCode={(c) => { const p = parseQr(c); if (p) submit(p.b, p.t); else { setError("That isn't an attendance QR code."); setState("error"); } }} />}
         {state === "locating" && <div className="card flex flex-col items-center p-10 text-center text-ink-3"><MapPin className="mb-3 size-8 animate-pulse text-wine-600" />Getting your location…<span className="num mt-1 text-[13px] font-medium text-ink-2">{accuracy == null ? "Waiting for GPS" : `Accuracy ±${accuracy} m${accuracy > 30 ? ", improving…" : ""}`}</span><span className="mt-2 text-[12px]">Allow location if your phone asks. Near a window or outdoors is faster.</span></div>}
         {state === "busy" && <div className="card flex flex-col items-center p-10 text-ink-3"><Loader2 className="mb-3 size-8 animate-spin" />Recording your attendance…</div>}
         {state === "done" && result && (
@@ -96,7 +115,7 @@ export default function Scan() {
 }
 
 /** Full-screen rear-camera QR reader (jsQR works on iOS Safari too, unlike BarcodeDetector). */
-function Camera_({ onCode }: { onCode: (text: string) => void }) {
+function Camera_({ onCode, loc }: { onCode: (text: string) => void; loc: string }) {
   const video = useRef<HTMLVideoElement>(null);
   const track = useRef<MediaStreamTrack | null>(null);
   const [err, setErr] = useState("");
@@ -105,26 +124,45 @@ function Camera_({ onCode }: { onCode: (text: string) => void }) {
   cb.current = onCode; // parent passes an inline callback; keep the camera running across re-renders
 
   useEffect(() => {
-    let stream: MediaStream | null = null, raf = 0, stopped = false;
+    let stream: MediaStream | null = null, raf = 0, stopped = false, busy = false, n = 0;
     const canvas = document.createElement("canvas");
     const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+    // Android Chrome has a built-in, very fast QR reader; other phones use jsQR on a small centre crop.
+    type BD = { detect: (s: CanvasImageSource) => Promise<{ rawValue: string }[]> };
+    const Detector = (window as unknown as { BarcodeDetector?: new (o: { formats: string[] }) => BD }).BarcodeDetector;
+    let detector: BD | null = null;
+    try { if (Detector) detector = new Detector({ formats: ["qr_code"] }); } catch { detector = null; }
+    const found = (text: string) => { stopped = true; navigator.vibrate?.(60); stream?.getTracks().forEach((t) => t.stop()); cb.current(text); };
     (async () => {
       try {
-        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
         if (stopped) return stream.getTracks().forEach((t) => t.stop());
         track.current = stream.getVideoTracks()[0] ?? null;
-        const caps = (track.current?.getCapabilities?.() ?? {}) as { torch?: boolean };
+        const caps = (track.current?.getCapabilities?.() ?? {}) as { torch?: boolean; focusMode?: string[] };
         if (caps.torch) setTorch(false);
+        if (caps.focusMode?.includes("continuous")) track.current!.applyConstraints({ advanced: [{ focusMode: "continuous" } as MediaTrackConstraintSet] }).catch(() => {});
         video.current!.srcObject = stream;
         await video.current!.play();
-        const tick = () => {
+        const tick = async () => {
           const v = video.current;
           if (!v || stopped) return;
-          if (v.readyState === v.HAVE_ENOUGH_DATA) {
-            canvas.width = v.videoWidth; canvas.height = v.videoHeight;
-            ctx.drawImage(v, 0, 0);
-            const code = jsQR(ctx.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height, { inversionAttempts: "dontInvert" });
-            if (code?.data) { stopped = true; navigator.vibrate?.(60); stream?.getTracks().forEach((t) => t.stop()); cb.current(code.data); return; }
+          if (!busy && v.readyState >= v.HAVE_CURRENT_DATA && v.videoWidth) {
+            busy = true;
+            try {
+              if (detector) {
+                const r = await detector.detect(v);
+                if (r[0]?.rawValue) return found(r[0].rawValue);
+              } else {
+                // Centre square (where the frame is), scaled to at most 640 px: fast enough for every frame.
+                const side = Math.min(v.videoWidth, v.videoHeight) * 0.8, sx = (v.videoWidth - side) / 2, sy = (v.videoHeight - side) / 2;
+                const out = Math.min(640, side);
+                canvas.width = out; canvas.height = out;
+                ctx.drawImage(v, sx, sy, side, side, 0, 0, out, out);
+                const code = jsQR(ctx.getImageData(0, 0, out, out).data, out, out, { inversionAttempts: ++n % 4 === 0 ? "attemptBoth" : "dontInvert" });
+                if (code?.data) return found(code.data);
+              }
+            } catch { /* keep scanning */ }
+            busy = false;
           }
           raf = requestAnimationFrame(tick);
         };
@@ -160,7 +198,10 @@ function Camera_({ onCode }: { onCode: (text: string) => void }) {
       {/* Top bar */}
       <div className="absolute inset-x-0 top-0 flex items-center justify-between px-4" style={{ paddingTop: "calc(env(safe-area-inset-top) + 14px)" }}>
         <Link to="/me" replace aria-label="Close scanner" className="flex size-11 items-center justify-center rounded-full bg-white/15 backdrop-blur-md ring-1 ring-white/15 active:scale-95"><X className="size-5" /></Link>
-        <div className="rounded-full bg-white/15 px-4 py-2 text-[13px] font-medium backdrop-blur-md ring-1 ring-white/15">Scan attendance</div>
+        <div className="flex items-center gap-2 rounded-full bg-white/15 px-4 py-2 text-[13px] font-medium backdrop-blur-md ring-1 ring-white/15">
+          <MapPin className={`size-3.5 ${loc === "ready" ? "text-emerald-300" : "animate-pulse text-amber-300"}`} />
+          {loc === "ready" ? "Location ready" : loc === "finding" ? "Finding location…" : `Location ${loc}`}
+        </div>
         <button type="button" onClick={flip} disabled={torch === null} aria-label={torch ? "Turn flashlight off" : "Turn flashlight on"} aria-pressed={!!torch}
           className={`flex size-11 items-center justify-center rounded-full ring-1 backdrop-blur-md active:scale-95 disabled:opacity-35 ${torch ? "bg-wine-500 ring-wine-300" : "bg-white/15 ring-white/15"}`}>
           {torch ? <Flashlight className="size-5" /> : <FlashlightOff className="size-5" />}
