@@ -40,6 +40,8 @@ export interface FirmSettings {
   pf_enabled: boolean; pf_rate: number; pf_wage_cap: number;
   esi_enabled: boolean; esi_rate: number; esi_threshold: number;
   pt_enabled: boolean; pt_amount: number; pt_threshold: number;
+  /** Optional slabs; when present they replace the flat amount/threshold. */
+  pt_slabs?: PtSlab[] | null;
   tds_enabled: boolean; tds_rate: number;
   custom_components: CustomComponent[];
   slip_template: SlipTemplate; slip_accent: string; slip_show_bank: boolean; slip_show_attendance: boolean;
@@ -97,3 +99,5 @@ export interface Payslip {
   id: string; run_id: string; firm_id: string; employee_id: string; month: string;
   snapshot: SlipSnapshot; gross: number; total_deductions: number; net_pay: number;
 }
+
+export type PtSlab = { gender: "M" | "F" | "all"; from: number; to: number | null; amount: number };

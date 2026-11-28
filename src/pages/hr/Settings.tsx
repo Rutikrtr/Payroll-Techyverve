@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { CalendarDays, Plus, Save, Trash2 } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import { useAuth } from "../../lib/auth";
-import type { CustomComponent, FirmSettings, Holiday, SlipTemplate } from "../../lib/types";
+import type { CustomComponent, FirmSettings, Holiday, PtSlab, SlipTemplate } from "../../lib/types";
 import { Button, cx, Empty, Field, IconButton, PageHeader, Skeleton, Switch, Tabs, useToast } from "../../components/ui";
 import { useSettings } from "../../lib/hooks";
 import { Loans, PayHeads } from "./PayHeadsLoans";
@@ -123,8 +123,8 @@ export default function Settings() {
                 {s.esi_enabled && <div className="grid gap-4 sm:grid-cols-2"><Field label="ESI rate (%)"><input step={0.01} {...num("esi_rate")} /></Field><Field label="Gross threshold (₹)"><input {...num("esi_threshold")} /></Field></div>}
               </div>
               <div className="py-4">
-                <Switch label="Professional Tax" description="Flat monthly amount when gross exceeds the threshold" checked={s.pt_enabled} onChange={(v) => up({ pt_enabled: v })} />
-                {s.pt_enabled && <div className="grid gap-4 sm:grid-cols-2"><Field label="PT amount (₹)"><input {...num("pt_amount")} /></Field><Field label="Applies above gross (₹)"><input {...num("pt_threshold")} /></Field></div>}
+                <Switch label="Professional Tax" description={(s.pt_slabs ?? []).length ? "By slab of monthly gross, separately for men and women" : "Flat monthly amount when gross exceeds the threshold"} checked={s.pt_enabled} onChange={(v) => up({ pt_enabled: v })} />
+                {s.pt_enabled && <PtRules s={s} up={up} num={num} />}
               </div>
               <div className="pt-4">
                 <Switch label="Income tax (TDS)" description="Flat percentage of gross withheld each month" checked={s.tds_enabled} onChange={(v) => up({ tds_enabled: v })} />
@@ -239,5 +239,50 @@ function Holidays() {
         )}
       </div>
     </Card>
+  );
+}
+
+const MH_SLABS: PtSlab[] = [
+  { gender: "M", from: 0, to: 7500, amount: 0 }, { gender: "M", from: 7501, to: 10000, amount: 175 }, { gender: "M", from: 10001, to: null, amount: 200 },
+  { gender: "F", from: 0, to: 25000, amount: 0 }, { gender: "F", from: 25001, to: null, amount: 200 },
+];
+
+/** Professional tax: a flat rule, or slabs by monthly gross for men and women (e.g. Maharashtra). */
+function PtRules({ s, up, num }: { s: FirmSettings; up: (p: Partial<FirmSettings>) => void; num: (k: keyof FirmSettings) => object }) {
+  const slabs = s.pt_slabs ?? [];
+  const set = (i: number, p: Partial<PtSlab>) => up({ pt_slabs: slabs.map((x, j) => (j === i ? { ...x, ...p } : x)) });
+  const n = (v: string) => (v === "" ? 0 : Number(v));
+  return (
+    <div className="space-y-3">
+      <div className="inline-flex rounded-lg bg-canvas p-0.5 ring-1 ring-line">
+        {[["flat", "Flat amount"], ["slabs", "Slabs (men / women)"]].map(([k, l]) => {
+          const on = (k === "slabs") === slabs.length > 0;
+          return <button key={k} type="button" aria-pressed={on} onClick={() => up({ pt_slabs: k === "slabs" ? (slabs.length ? slabs : MH_SLABS) : [] })}
+            className={cx("h-8 cursor-pointer rounded-md px-3 text-[13px] font-medium transition-colors", on ? "bg-white text-ink shadow-sm" : "text-ink-3 hover:text-ink")}>{l}</button>;
+        })}
+      </div>
+      {!slabs.length ? (
+        <div className="grid gap-4 sm:grid-cols-2"><Field label="PT amount (₹)"><input {...num("pt_amount")} /></Field><Field label="Applies above gross (₹)"><input {...num("pt_threshold")} /></Field></div>
+      ) : (
+        <div className="overflow-hidden rounded-xl ring-1 ring-line">
+          <table className="w-full text-[13px]">
+            <thead><tr><th className="th">For</th><th className="th">Gross from (₹)</th><th className="th">Gross up to (₹)</th><th className="th">PT per month (₹)</th><th className="th w-10" /></tr></thead>
+            <tbody>{slabs.map((x, i) => (
+              <tr key={i}>
+                <td className="td"><select className="input h-9" value={x.gender} onChange={(e) => set(i, { gender: e.target.value as PtSlab["gender"] })}><option value="M">Men</option><option value="F">Women</option><option value="all">Everyone</option></select></td>
+                <td className="td"><input className="input num h-9" type="number" min={0} value={x.from} onChange={(e) => set(i, { from: n(e.target.value) })} /></td>
+                <td className="td"><input className="input num h-9" type="number" min={0} placeholder="No limit" value={x.to ?? ""} onChange={(e) => set(i, { to: e.target.value === "" ? null : Number(e.target.value) })} /></td>
+                <td className="td"><input className="input num h-9" type="number" min={0} value={x.amount} onChange={(e) => set(i, { amount: n(e.target.value) })} /></td>
+                <td className="td"><IconButton label="Remove slab" onClick={() => up({ pt_slabs: slabs.filter((_, j) => j !== i) })}><Trash2 className="size-4" /></IconButton></td>
+              </tr>
+            ))}</tbody>
+          </table>
+          <div className="flex flex-wrap gap-2 border-t border-line p-3">
+            <Button size="sm" variant="secondary" icon={<Plus className="size-4" />} onClick={() => up({ pt_slabs: [...slabs, { gender: "M", from: 0, to: null, amount: 0 }] })}>Add slab</Button>
+            <Button size="sm" variant="ghost" onClick={() => up({ pt_slabs: MH_SLABS })}>Use Maharashtra slabs</Button>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
