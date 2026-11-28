@@ -11,7 +11,7 @@ import type { CustomComponent, TravelSlab } from "../../lib/types";
 /** How a monthly head is worked out on this page. */
 type Mode = "cash" | "travel" | "amount";
 const modeOf = (c: CustomComponent): Mode => (/travel|प्रवास/i.test(c.name) ? "travel" : /cash|कॅश/i.test(c.name) ? "cash" : "amount");
-type Cell = { amount: number; days?: number; rate?: number; km?: number; from?: string; manualRate?: boolean };
+type Cell = { amount: number; days?: number; rate?: number; km?: number; from?: string; to?: string; manualRate?: boolean };
 type Grid = Record<string, Record<string, Cell>>; // employee id → head id → cell
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -37,6 +37,7 @@ export default function MonthlyInputs() {
   const [busy, setBusy] = useState(false);
   const [slabsOpen, setSlabsOpen] = useState(false);
 
+  const branchName = (id: string | null | undefined) => branches.find((b) => b.id === id)?.name ?? "";
   const heads = useMemo(() => (settings?.custom_components ?? []).filter((c) => c.calc === "monthly"), [settings]);
   const slabs = settings?.travel_slabs ?? [];
 
@@ -171,11 +172,11 @@ export default function MonthlyInputs() {
               <thead>
                 <tr>
                   <th className="th sticky left-0 z-10 min-w-[220px]" rowSpan={2}>Employee</th>
-                  {heads.map((h) => <th key={h.id} className="th border-l border-line text-center" colSpan={modeOf(h) === "travel" ? 5 : modeOf(h) === "cash" ? 3 : 1}>{h.name} {h.kind === "deduction" && <Badge tone="bad">Deduction</Badge>}</th>)}
+                  {heads.map((h) => <th key={h.id} className="th border-l border-line text-center" colSpan={modeOf(h) === "travel" ? 6 : modeOf(h) === "cash" ? 3 : 1}>{h.name} {h.kind === "deduction" && <Badge tone="bad">Deduction</Badge>}</th>)}
                 </tr>
                 <tr>
                   {heads.flatMap((h) => modeOf(h) === "travel"
-                    ? [<th key={h.id + "f"} className="th border-l border-line">From</th>, <th key={h.id + "k"} className="th text-right">KM one way</th>, <th key={h.id + "d"} className="th text-right">Days</th>, <th key={h.id + "r"} className="th text-right">₹ / km</th>, <th key={h.id + "a"} className="th text-right">Amount</th>]
+                    ? [<th key={h.id + "f"} className="th border-l border-line">From</th>, <th key={h.id + "t"} className="th">To</th>, <th key={h.id + "k"} className="th text-right">KM one way</th>, <th key={h.id + "d"} className="th text-right">Days</th>, <th key={h.id + "r"} className="th text-right">₹ / km</th>, <th key={h.id + "a"} className="th text-right">Amount</th>]
                     : modeOf(h) === "cash"
                     ? [<th key={h.id + "d"} className="th border-l border-line text-right">Days</th>, <th key={h.id + "r"} className="th text-right">₹ / day</th>, <th key={h.id + "a"} className="th text-right">Amount</th>]
                     : [<th key={h.id + "a"} className="th border-l border-line text-right">Amount (₹)</th>])}
@@ -196,6 +197,7 @@ export default function MonthlyInputs() {
                       </td>;
                       if (m === "travel") return [
                         <td key={h.id + "f"} className="td border-l border-line"><input aria-label="From" disabled={locked} className="input h-9 w-28" value={c.from ?? ""} placeholder="Village" onChange={(ev) => setCell(e.id, h, { from: ev.target.value })} /></td>,
+                        <td key={h.id + "t"} className="td"><input aria-label="To" disabled={locked} className="input h-9 w-32" value={c.to ?? branchName(e.branch_id)} placeholder="Branch" onChange={(ev) => setCell(e.id, h, { to: ev.target.value })} /></td>,
                         <td key={h.id + "k"} className="td"><input aria-label="KM one way" disabled={locked} className={`${num} w-20`} type="number" min={0} step={0.5} value={c.km ?? ""} onChange={(ev) => setCell(e.id, h, { km: Number(ev.target.value) || 0 })} /></td>,
                         <td key={h.id + "d"} className="td"><input aria-label="Days" disabled={locked} className={`${num} w-16`} type="number" min={0} max={31} value={c.days ?? ""} onChange={(ev) => setCell(e.id, h, { days: Number(ev.target.value) || 0 })} /></td>,
                         <td key={h.id + "r"} className="td"><input aria-label="Rate per km" disabled={locked} className={`${num} w-20 ${c.manualRate ? "ring-1 ring-wine-300" : ""}`} type="number" min={0} step={0.5} value={c.rate ?? ""} title={c.manualRate ? "Own rate (not the slab)" : "From the travel rate slab"} onChange={(ev) => setCell(e.id, h, { rate: Number(ev.target.value) || 0, manualRate: true })} /></td>,
@@ -212,7 +214,7 @@ export default function MonthlyInputs() {
             </table>
           </div>
         )}
-        <p className="border-t border-line p-3 text-[12px] text-ink-3">Travel = KM one way × 2 × days × rate per km (rate comes from the slab unless you type an own rate). Cashier = days × rate per day. Each employee's KM and rate are remembered for next month.</p>
+        <p className="border-t border-line p-3 text-[12px] text-ink-3">Travel = KM one way × 2 × days × rate per km ("To" is the employee's branch unless you change it) (rate comes from the slab unless you type an own rate). Cashier = days × rate per day. Each employee's KM and rate are remembered for next month.</p>
       </div>
 
       <Modal open={slabsOpen} onClose={() => setSlabsOpen(false)} title="Travel allowance rates" description="Rate per km by one-way distance."
