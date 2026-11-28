@@ -16,19 +16,26 @@ export default function SlipPrint() {
   const [slips, setSlips] = useState<Slip[] | null>(null);
 
   useEffect(() => {
+    (async () => {
     let q = supabase.from("payslips").select("*").eq("run_id", runId!);
-    const emp = params.get("emp");
+    const emp = params.get("emp"), branch = params.get("branch");
     if (emp) q = q.eq("employee_id", emp);
-    q.then(({ data }) => setSlips((data ?? []).sort((a, b) => a.snapshot.employee.emp_code.localeCompare(b.snapshot.employee.emp_code))));
+    if (branch) {
+      const { data: inBranch } = await supabase.from("employees").select("id, branches!inner(name)").eq("branches.name", branch);
+      q = q.in("employee_id", (inBranch ?? []).map((x) => x.id));
+    }
+    q.then(({ data }) => setSlips((data ?? []).sort((a, b) => a.snapshot.employee.emp_code.localeCompare(b.snapshot.employee.emp_code, undefined, { numeric: true }))));
+    })();
   }, [runId, params]);
 
   useEffect(() => {
     if (slips?.length && settings) {
       document.title = slips.length === 1 ? `Payslip-${slips[0].snapshot.employee.emp_code}-${slips[0].month.slice(0, 7)}` : `Payslips-${slips[0].month.slice(0, 7)}`;
+      if (params.get("view")) return; // "View" opens without the print dialog
       const t = setTimeout(() => window.print(), 400);
       return () => clearTimeout(t);
     }
-  }, [slips, settings]);
+  }, [slips, settings, params]);
 
   if (!slips || !settings || !firm) return <div className="p-10"><Skeleton className="h-[600px] max-w-[800px] mx-auto" /></div>;
   const tpl = (params.get("template") as SlipTemplate) || settings.slip_template;
