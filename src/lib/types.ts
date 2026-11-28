@@ -22,7 +22,7 @@ export interface Firm {
  */
 export interface CustomComponent {
   id: string; name: string; kind: "earning" | "deduction";
-  calc: "per_employee" | "fixed" | "pct_basic" | "pct_gross"; value: number;
+  calc: "per_employee" | "fixed" | "pct_basic" | "pct_gross" | "monthly"; value: number;
   group?: "fixed" | "variable"; prorate?: boolean;
 }
 
@@ -45,6 +45,7 @@ export interface FirmSettings {
   pt_slabs?: PtSlab[] | null;
   shifts?: Shift[] | null;
   leave_policy?: LeavePolicy | null;
+  travel_slabs?: TravelSlab[] | null;
   tds_enabled: boolean; tds_rate: number;
   custom_components: CustomComponent[];
   slip_template: SlipTemplate; slip_accent: string; slip_show_bank: boolean; slip_show_attendance: boolean;
@@ -59,6 +60,7 @@ export interface Employee {
   basic: number; hra: number; conveyance: number; special_allowance: number; other_allowance: number;
   pf_applicable: boolean; esi_applicable: boolean; status: "active" | "inactive"; branch_id: string | null;
   shift_id?: string | null; name_mr?: string | null;
+  travel_from?: string | null; travel_km?: number | null; travel_rate?: number | null; cash_rate?: number | null;
   gender?: "M" | "F" | "O" | "" | null; date_of_birth?: string | null; address?: string | null; qualification?: string | null;
   work_type?: "permanent" | "probation" | "temporary" | "" | null; probation_end?: string | null;
 }
@@ -111,3 +113,6 @@ export type Shift = { id: string; name: string; start: string; end: string; grac
 export type LeaveRule = { mode: "monthly" | "yearly"; days: number };
 /** Paid leave per employee type. year_start: 1 = January, 4 = April (yearly quotas reset then). */
 export type LeavePolicy = { year_start?: 1 | 4; permanent?: LeaveRule; probation?: LeaveRule };
+
+/** Travel allowance rate per km by one-way distance in km. */
+export type TravelSlab = { from: number; to: number | null; rate: number };

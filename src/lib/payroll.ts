@@ -40,7 +40,7 @@ export function professionalTax(s: FirmSettings, gross: number, gender?: string 
 export interface LoanDue { id: string; name: string; amount: number }
 
 /** Per-employee inputs beyond the salary structure: pay head amounts and loan EMIs due. */
-export interface SlipExtras { headAmounts?: Map<string, number>; loans?: LoanDue[]; /** paid leave days already taken this leave year, before this month */ paidLeaveBefore?: number }
+export interface SlipExtras { headAmounts?: Map<string, number>; /** this month's amounts for "Changes every month" heads */ monthly?: Map<string, number>; loans?: LoanDue[]; /** paid leave days already taken this leave year, before this month */ paidLeaveBefore?: number }
 
 /**
  * Month's deduction for a loan: nothing before the start month or once stopped. With a total amount it stops when
@@ -97,7 +97,7 @@ export function computeSlip(
 
   const heads = s.custom_components ?? [];
   const headValue = (c: (typeof heads)[number]) =>
-    c.calc === "per_employee" ? extras.headAmounts?.get(c.id) ?? 0 : c.calc === "fixed" ? Number(c.value) : 0;
+    c.calc === "per_employee" ? extras.headAmounts?.get(c.id) ?? 0 : c.calc === "fixed" ? Number(c.value) : c.calc === "monthly" ? extras.monthly?.get(c.id) ?? 0 : 0;
 
   const earnings: Line[] = [];
   const add = (key: string, label: string, amount: number, group: "fixed" | "variable" = "fixed") => {
@@ -110,8 +110,8 @@ export function computeSlip(
   add("special", "Special Allowance", Number(e.special_allowance) * ratio);
   add("other", "Other Allowance", Number(e.other_allowance) * ratio);
   // Amount-based earning heads (per employee / same for all); prorated for absent days unless switched off.
-  for (const c of heads.filter((c) => c.kind === "earning" && (c.calc === "per_employee" || c.calc === "fixed"))) {
-    add(`c:${c.id}`, c.name, headValue(c) * (c.prorate === false ? 1 : ratio), c.group ?? "fixed");
+  for (const c of heads.filter((c) => c.kind === "earning" && (c.calc === "per_employee" || c.calc === "fixed" || c.calc === "monthly"))) {
+    add(`c:${c.id}`, c.name, headValue(c) * (c.prorate === false || c.calc === "monthly" ? 1 : ratio), c.group ?? "fixed");
   }
   if (s.ot_enabled && ot > 0 && basis > 0) {
     add("ot", `Overtime (${ot} h)`, (monthlyGross(e) / basis / Number(s.standard_hours)) * Number(s.ot_multiplier) * ot, "variable");

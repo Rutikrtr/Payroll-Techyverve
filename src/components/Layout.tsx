@@ -1,6 +1,6 @@
 import { Suspense, useEffect, useState, type ReactNode } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
-import { Building, Building2, CalendarCheck, Globe, FileText, ClipboardCheck, LayoutDashboard, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Settings, Sparkles, Users, X } from "lucide-react";
+import { Building, Building2, CalendarCheck, CalendarClock, Globe, FileText, ClipboardCheck, LayoutDashboard, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Settings, Sparkles, Users, X } from "lucide-react";
 import { useAuth } from "../lib/auth";
 import { cx, IconButton, Skeleton } from "./ui";
 import { initials } from "../lib/format";
@@ -18,6 +18,7 @@ const hrNav: Item[] = [
   { to: "/app/employees", label: "Employees", icon: <Users className="size-[18px]" /> },
   { to: "/app/branches", label: "Branches", icon: <Building className="size-[18px]" />, multiOnly: true },
   { to: "/app/requests", label: "Leave & claims", icon: <ClipboardCheck className="size-[18px]" />, features: ["leave", "reimbursements"] },
+  { to: "/app/monthly", label: "Monthly inputs", icon: <CalendarClock className="size-[18px]" /> },
   { to: "/app/payroll", label: "Payroll & Slips", icon: <FileText className="size-[18px]" /> },
   { to: "/app/ai", label: "AI assistant", icon: <Sparkles className="size-[18px]" />, features: ["ai_assistant"] },
   { to: "/app/settings", label: "Settings", icon: <Settings className="size-[18px]" /> },

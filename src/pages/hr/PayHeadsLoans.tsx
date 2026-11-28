@@ -20,14 +20,14 @@ function Card({ title, description, action, children }: { title: string; descrip
 }
 
 const CALC_LABEL: Record<CustomComponent["calc"], string> = {
-  per_employee: "Amount per employee", fixed: "Same amount for everyone", pct_basic: "% of earned basic", pct_gross: "% of gross",
+  per_employee: "Amount per employee", fixed: "Same amount for everyone", pct_basic: "% of earned basic", pct_gross: "% of gross", monthly: "Changes every month",
 };
 
 const PRESETS: Omit<CustomComponent, "id">[] = [
   { name: "Dearness Allowance", kind: "earning", calc: "per_employee", value: 0, group: "fixed", prorate: true },
   { name: "City Allowance", kind: "earning", calc: "per_employee", value: 0, group: "fixed", prorate: true },
-  { name: "Cash Allowance", kind: "earning", calc: "per_employee", value: 0, group: "variable", prorate: false },
-  { name: "Travel Allowance", kind: "earning", calc: "per_employee", value: 0, group: "variable", prorate: false },
+  { name: "Cash Allowance", kind: "earning", calc: "monthly", value: 0, group: "variable", prorate: false },
+  { name: "Travel Allowance", kind: "earning", calc: "monthly", value: 0, group: "variable", prorate: false },
   { name: "Insurance", kind: "deduction", calc: "per_employee", value: 0 },
   { name: "LIC", kind: "deduction", calc: "per_employee", value: 0 },
   { name: "Deduction 1", kind: "deduction", calc: "per_employee", value: 0 },
@@ -69,7 +69,9 @@ export function PayHeads({ items, onChange }: { items: CustomComponent[]; onChan
                     {Object.entries(CALC_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                   </select>
                 </Field>
-                {c.calc === "per_employee"
+                {c.calc === "monthly"
+                  ? <p className="mb-2 text-[12px] text-ink-3">Entered every month on the <b>Monthly inputs</b> page.</p>
+                  : c.calc === "per_employee"
                   ? <Button type="button" variant="secondary" className="mb-0" icon={<Users className="size-4" />} onClick={() => setAmountsFor(c)}>Amounts</Button>
                   : <Field label={c.calc === "fixed" ? "Amount (₹)" : "Percent"}><input className="input num" type="number" min={0} step="any" value={c.value} onChange={(e) => edit(i, { value: Number(e.target.value) })} /></Field>}
                 <IconButton label={`Remove ${c.name}`} className="mb-0.5 hover:text-bad" onClick={() => remove(c)}><Trash2 className="size-4" /></IconButton>

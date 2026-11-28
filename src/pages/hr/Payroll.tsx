@@ -93,6 +93,8 @@ export default function Payroll() {
       supabase.from("loans").select("*").eq("closed", false).lte("start_month", month),
       supabase.from("loan_recoveries").select("loan_id, amount, run_id"),
     ]);
+    // "Changes every month" amounts entered on the Monthly inputs page.
+    const { data: mi } = await supabase.from("monthly_inputs").select("employee_id, head_id, amount").eq("month", month);
     // Yearly leave quotas: paid leave already taken this leave year, before this month.
     const ys = leaveYearStart(settings, month);
     const usedBefore = new Map<string, number>();
@@ -106,6 +108,7 @@ export default function Payroll() {
     const extrasFor = (empId: string): SlipExtras => ({
       headAmounts: new Map((amounts ?? []).filter((a) => a.employee_id === empId).map((a) => [a.head_id, Number(a.amount)])),
       paidLeaveBefore: usedBefore.get(empId) ?? 0,
+      monthly: new Map((mi ?? []).filter((a) => a.employee_id === empId).map((a) => [a.head_id, Number(a.amount)])),
       loans: (loans ?? []).filter((l) => l.employee_id === empId)
         .map((l) => ({ id: l.id, name: l.name, amount: Math.round(loanDue(l, month, recovered.get(l.id) ?? 0)) }))
         .filter((l) => l.amount > 0),

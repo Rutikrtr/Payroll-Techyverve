@@ -91,8 +91,10 @@ export default function Dashboard() {
 
   return (
     <>
-      <PageHeader title="Dashboard" subtitle={`${dateStr} · ${firm?.name}`}
+      <PageHeader title="Dashboard" subtitle={`${dateStr} · ${firm?.short_name || firm?.name}`}
         actions={<Link to="/app/attendance"><Button icon={<CalendarCheck className="size-4" />}>Mark today's attendance</Button></Link>} />
+
+      <MonthlyInputsCard />
 
       {/* Bento row 1 */}
       <div className="grid gap-4 grid-cols-2 xl:grid-cols-5">
@@ -228,5 +230,35 @@ export default function Dashboard() {
       </div>
       <div className="mt-4"><InstallApp share /></div>
     </>
+  );
+}
+
+/** Reminder to fill this month's changing allowances (cashier, travel…) before payroll. */
+function MonthlyInputsCard() {
+  const [info, setInfo] = useState<{ heads: string[]; filled: number; total: number; month: string } | null>(null);
+  useEffect(() => {
+    (async () => {
+      const { data: s } = await supabase.from("firm_settings").select("custom_components").maybeSingle();
+      const heads = ((s?.custom_components ?? []) as { id: string; name: string; calc: string }[]).filter((c) => c.calc === "monthly");
+      if (!heads.length) return;
+      const d = new Date(); const month = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`;
+      const [{ data: rows }, { count }] = await Promise.all([
+        supabase.from("monthly_inputs").select("employee_id").eq("month", month),
+        supabase.from("employees").select("id", { count: "exact", head: true }).eq("status", "active"),
+      ]);
+      setInfo({ heads: heads.map((h) => h.name), filled: new Set((rows ?? []).map((r) => r.employee_id)).size, total: count ?? 0, month });
+    })();
+  }, []);
+  if (!info) return null;
+  const done = info.total > 0 && info.filled >= info.total;
+  return (
+    <Link to="/app/monthly" className="card mb-4 flex items-center gap-4 p-4 transition-shadow hover:shadow-pop">
+      <div className={`flex size-11 shrink-0 items-center justify-center rounded-xl ${done ? "bg-emerald-50 text-ok" : "bg-amber-50 text-warn"}`}><CalendarDays className="size-5" /></div>
+      <div className="min-w-0 flex-1">
+        <div className="font-medium">Monthly inputs · {monthLabel(info.month)}</div>
+        <div className="truncate text-[13px] text-ink-3">{info.heads.join(", ")} · {info.filled} of {info.total} employees filled{done ? "" : " · fill before running payroll"}</div>
+      </div>
+      <span className="inline-flex items-center gap-1 text-[13px] font-medium text-wine-700">Open<ArrowRight className="size-4" /></span>
+    </Link>
   );
 }
