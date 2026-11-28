@@ -5,7 +5,7 @@ import { supabase } from "../../lib/supabase";
 import { useAuth } from "../../lib/auth";
 import type { Branch, Employee } from "../../lib/types";
 import { Badge, Button, Empty, Field, IconButton, Modal, PageHeader, Skeleton, Switch, useToast } from "../../components/ui";
-import { useEmployees } from "../../lib/hooks";
+import { useEmployees, useSettings } from "../../lib/hooks";
 import { dateLabel, initials, money } from "../../lib/format";
 import { monthlyGross } from "../../lib/payroll";
 
@@ -33,6 +33,19 @@ export default function Employees() {
   const [branches, setBranches] = useState<Pick<Branch, "id" | "name">[]>([]);
   const [logins, setLogins] = useState<Map<string, string>>(new Map());
   const [branchFilter, setBranchFilter] = useState("all");
+  // Per-employee earning heads (e.g. DA, travel) count towards monthly gross, same as on the payslip.
+  const { settings } = useSettings();
+  const [headPay, setHeadPay] = useState<Map<string, number>>(new Map());
+  useEffect(() => {
+    const earning = new Set((settings?.custom_components ?? []).filter((c) => c.kind === "earning" && c.calc === "per_employee").map((c) => c.id));
+    if (!earning.size) { setHeadPay(new Map()); return; }
+    supabase.from("employee_head_amounts").select("employee_id, head_id, amount").then(({ data }) => {
+      const m = new Map<string, number>();
+      for (const x of data ?? []) if (earning.has(x.head_id)) m.set(x.employee_id, (m.get(x.employee_id) ?? 0) + Number(x.amount));
+      setHeadPay(m);
+    });
+  }, [settings, employees]);
+  const grossOf = (e: Employee) => monthlyGross(e) + (headPay.get(e.id) ?? 0);
 
   const loadAccess = useCallback(async () => {
 
@@ -52,7 +65,7 @@ export default function Employees() {
     .filter((e) => [e.full_name, e.emp_code, e.department, e.designation, e.email].some((v) => v?.toLowerCase().includes(q.toLowerCase()))), [employees, q, filter, branchFilter]);
 
   const activeCount = (employees ?? []).filter((e) => e.status === "active").length;
-  const payrollCost = (employees ?? []).filter((e) => e.status === "active").reduce((t, e) => t + monthlyGross(e), 0);
+  const payrollCost = (employees ?? []).filter((e) => e.status === "active").reduce((t, e) => t + grossOf(e), 0);
 
   function openNew() {
     // Employee IDs are permanent and never reused, so continue after the highest one ever issued.
@@ -126,7 +139,7 @@ export default function Employees() {
                       <td className="td text-ink-2">{multi ? branchName(e.branch_id) : e.department || "—"}</td>
                       {<td className="td">{logins.get(e.id) ? <span className="font-mono text-[13px]">{logins.get(e.id)}</span> : <span className="text-[12px] text-ink-4">No login</span>}</td>}
                       <td className="td text-ink-2">{dateLabel(e.date_of_joining)}</td>
-                      <td className="td num text-right font-medium">{money(monthlyGross(e))}</td>
+                      <td className="td num text-right font-medium">{money(grossOf(e))}</td>
                       <td className="td"><div className="flex gap-1">{e.pf_applicable && <Badge>PF</Badge>}{e.esi_applicable && <Badge>ESI</Badge>}</div></td>
                       <td className="td"><Badge dot tone={e.status === "active" ? "ok" : "neutral"}>{e.status === "active" ? "Active" : "Inactive"}</Badge></td>
                       <td className="td"><IconButton label={`Edit ${e.full_name}`} onClick={() => setDraft(e)}><Pencil className="size-4" /></IconButton></td>
