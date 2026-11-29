@@ -84,7 +84,7 @@ const WINE = "FF7B1E3A", WINE_LIGHT = "FFF6E3E8", GREY = "FFF3F2F0";
 export async function buildRegisterWorkbook(reg: Register) {
   const ExcelJS = (await import("exceljs")).default;
   const wb = new ExcelJS.Workbook();
-  wb.creator = "Techyverve Payroll";
+  wb.creator = "Payverve";
   const ws = wb.addWorksheet(`Salary ${monthLabel(reg.month)}`.slice(0, 31), {
     pageSetup: { paperSize: 5 as never, orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0, margins: { left: 0.3, right: 0.3, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 } },
     headerFooter: { oddFooter: "&LPrinted &D&RPage &P of &N" },

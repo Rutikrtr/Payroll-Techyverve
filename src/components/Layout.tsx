@@ -150,10 +150,9 @@ export default function Layout() {
       </nav>
       {!mini && (
         <div className="mx-3 mb-3 rounded-xl bg-white/[.05] p-3.5 ring-1 ring-white/10">
-          <div className="text-[13px] font-medium text-white">Techyverve Payroll</div>
-          <div className="mt-0.5 text-[11px] leading-snug text-white/50">By SN Mastermind Software Private Limited</div>
-          <div className="mt-3 space-y-1.5 text-[12px]">
-            <a href="https://www.techyverve.in" target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-white/75 transition-colors hover:text-white"><Globe className="size-3.5 text-white/40" />www.techyverve.in</a>
+          <div className="text-[11px] text-white/50">Powered by</div>
+          <div className="mt-0.5 text-[13px] font-medium leading-snug text-white">SN Mastermind Software Pvt Ltd</div>
+          <div className="mt-2.5 text-[12px]">
             <a href="https://www.snmastermind.co.in/" target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-white/75 transition-colors hover:text-white"><Globe className="size-3.5 text-white/40" />www.snmastermind.co.in</a>
           </div>
         </div>

@@ -87,7 +87,7 @@ export default function InstallApp({ share }: { share?: boolean }) {
   const { installed, canPrompt, platform, install } = useInstall();
   const toast = useToast();
   const link = appLink();
-  const msg = `Install the Techyverve attendance app on your phone. Open this link in Chrome (Android) or Safari (iPhone): ${link}`;
+  const msg = `Install the Payverve attendance app on your phone. Open this link in Chrome (Android) or Safari (iPhone): ${link}`;
 
   return (
     <section className="card relative overflow-hidden p-5">
@@ -103,7 +103,7 @@ export default function InstallApp({ share }: { share?: boolean }) {
         {installed ? <span className="inline-flex h-10 items-center gap-2 rounded-lg bg-emerald-50 px-3 text-[14px] font-medium text-emerald-800"><CheckCircle2 className="size-4" />Installed</span>
           : canPrompt ? <Button icon={<Download className="size-4" />} onClick={async () => { if (await install()) toast("ok", "App installed"); }}>Install on this {platform === "desktop" ? "computer" : "phone"}</Button>
           : <a href="/get-app" target="_blank" rel="noreferrer"><Button icon={<Download className="size-4" />}>Install on this device</Button></a>}
-        <a href="/downloads/techyverve.apk" download="Techyverve.apk"><Button variant="secondary" icon={<Smartphone className="size-4" />}>Android APK</Button></a>
+        <a href="/downloads/techyverve.apk" download="Payverve.apk"><Button variant="secondary" icon={<Smartphone className="size-4" />}>Android APK</Button></a>
         {share && <>
           <Button variant="secondary" icon={<Copy className="size-4" />} onClick={() => { navigator.clipboard.writeText(link); toast("ok", "App link copied"); }}>Copy employee app link</Button>
           <a href={`https://wa.me/?text=${encodeURIComponent(msg)}`} target="_blank" rel="noreferrer"><Button variant="secondary" icon={<MessageCircle className="size-4" />}>WhatsApp</Button></a>

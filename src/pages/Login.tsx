@@ -22,8 +22,8 @@ export default function Login() {
   useEffect(() => { try { sessionStorage.removeItem("signin-why"); } catch { /* private mode */ } }, []);
   const WHY: Record<string, { t: string; d: string }> = {
     expired: { t: "Please sign in again", d: "Your session ended, for example because this account signed out or was signed in again from another device." },
-    "no-profile": { t: "This login isn't set up yet", d: "The account exists but isn't linked to a firm. Contact your HR administrator or Techyverve support at www.techyverve.in." },
-    suspended: { t: "Workspace paused", d: "Your firm's workspace is currently paused. Contact Techyverve support at www.techyverve.in to restore access." },
+    "no-profile": { t: "This login isn't set up yet", d: "The account exists but isn't linked to a firm. Contact your HR administrator, or SN Mastermind support at www.snmastermind.co.in." },
+    suspended: { t: "Workspace paused", d: "Your firm's workspace is currently paused. Contact SN Mastermind support at www.snmastermind.co.in to restore access." },
   };
 
   const [params] = useSearchParams();
@@ -115,7 +115,7 @@ export default function Login() {
             <Field label={setup ? "Email" : mode === "employee" ? "Login ID" : "Email or branch login ID"}>
               <input className="input" type={setup ? "email" : "text"} required value={email} onChange={(e) => setEmail(e.target.value)}
                 autoComplete="username" autoCapitalize="none" spellCheck={false}
-                placeholder={setup ? "you@company.com" : mode === "employee" ? "techyverve-emp001" : "hr@yourfirm.com or techyverve-kothrud"} />
+                placeholder={setup ? "you@company.com" : mode === "employee" ? "yourfirm-emp001" : "hr@yourfirm.com or yourfirm-branch"} />
             </Field>
             {!setup && mode === "employee" ? (
               <Field label="One-time code" hint="6 digits, valid for 15 minutes. Ask your admin for a new one if it expired.">
@@ -141,7 +141,7 @@ export default function Login() {
               {setup ? "Create super admin" : "Sign in"} {!busy && <ArrowRight className="size-4" />}
             </Button>
           </form>
-          <p className="mt-8 text-center text-[12px] text-ink-4">© {new Date().getFullYear()} Techyverve · Secured by Supabase</p>
+          <p className="mt-8 text-center text-[12px] text-ink-4">© {new Date().getFullYear()} Payverve · Powered by SN Mastermind Software Pvt Ltd</p>
         </div>
       </section>
     </div>

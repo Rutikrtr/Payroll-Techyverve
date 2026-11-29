@@ -17,7 +17,7 @@ export default function GetApp() {
     <div className="min-h-screen bg-[#3a0f20] text-white">
       <main className="relative mx-auto flex min-h-screen max-w-md flex-col px-6 py-10">
         <img src="/icons/icon-512.png" alt="" width={88} height={88} className="size-[88px] rounded-[22px] shadow-pop" />
-        <h1 className="mt-6 font-display text-[34px] font-medium leading-tight tracking-[-0.03em] text-white">Techyverve<br />attendance app</h1>
+        <h1 className="mt-6 font-display text-[34px] font-medium leading-tight tracking-[-0.03em] text-white">Payverve<br />attendance app</h1>
         <p className="mt-2 text-white/60">Check in with your branch QR, see your attendance and download payslips.</p>
 
         <ul className="mt-8 space-y-3 text-[14px]">
@@ -34,16 +34,16 @@ export default function GetApp() {
             <div className="rounded-2xl bg-white p-5 text-center text-ink">
               <CheckCircle2 className="mx-auto size-10 text-ok" />
               <div className="mt-2 text-[17px] font-medium">Installed</div>
-              <p className="mt-1 text-[14px] text-ink-3">Open <b>Techyverve</b> from your home screen and sign in with the code from your admin.</p>
+              <p className="mt-1 text-[14px] text-ink-3">Open <b>Payverve</b> from your home screen and sign in with the code from your admin.</p>
             </div>
           ) : android && browser !== "android-inapp" ? (
             <div className="rounded-2xl bg-white p-5 text-ink">
-              <a href={APK} download="Techyverve.apk" className="block">
+              <a href={APK} download="Payverve.apk" className="block">
                 <Button className="h-12 w-full" icon={<Download className="size-5" />}>Download Android app</Button>
               </a>
-              <div className="mt-1 text-center text-[12px] text-ink-3">Techyverve.apk · 1.3 MB · Android 5.0+</div>
+              <div className="mt-1 text-center text-[12px] text-ink-3">Payverve.apk · 4 MB · Android 5.1+</div>
               <ol className="mt-4 space-y-2 text-[14px] text-ink-2">
-                {["Tap Download, then open Techyverve.apk", "If asked, allow \"Install unknown apps\" for your browser", "Tap Install, then Open"].map((t, i) => (
+                {["Tap Download, then open Payverve.apk", "If asked, allow \"Install unknown apps\" for your browser", "Tap Install, then Open"].map((t, i) => (
                   <li key={t} className="flex items-start gap-3"><span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-wine-50 text-[12px] font-semibold text-wine-700">{i + 1}</span><span className="pt-0.5">{t}</span></li>
                 ))}
               </ol>

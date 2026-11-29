@@ -1,7 +1,7 @@
 {
-  "versionCode": 14,
-  "versionName": "2.7.0",
+  "versionCode": 15,
+  "versionName": "2.7.1",
   "url": "https://payroll.techyverve.workers.dev/downloads/techyverve.apk",
-  "notes": "Faster location check before scanning, a cleaner scanner screen, and in-app updates.",
+  "notes": "Updated branding: Powered by SN Mastermind Software Pvt Ltd.",
   "minVersionCode": 0
 }
