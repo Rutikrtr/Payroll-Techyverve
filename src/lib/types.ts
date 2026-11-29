@@ -24,8 +24,10 @@ export interface CustomComponent {
   id: string; name: string; kind: "earning" | "deduction";
   calc: "per_employee" | "fixed" | "pct_basic" | "pct_gross" | "monthly"; value: number;
   group?: "fixed" | "variable"; prorate?: boolean;
-  /** Monthly heads only: false hides it from the Monthly inputs page. */ show_monthly?: boolean;
+  /** Shown on the Monthly inputs page. Monthly heads: on unless false. Other heads: off unless true (the amount entered replaces the usual one that month). */ show_monthly?: boolean;
 }
+
+export const onMonthlyPage = (c: CustomComponent) => (c.calc === "monthly" ? c.show_monthly !== false : c.show_monthly === true);
 
 export interface Loan {
   id: string; firm_id: string; employee_id: string; name: string; principal: number | null; emi: number;

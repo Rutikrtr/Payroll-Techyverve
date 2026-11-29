@@ -3,7 +3,7 @@ import { HandCoins, ListPlus, Pencil, Plus, Search, Trash2, Users } from "lucide
 import { supabase } from "../../lib/supabase";
 import { useAuth } from "../../lib/auth";
 import { useEmployees } from "../../lib/hooks";
-import type { CustomComponent, Loan } from "../../lib/types";
+import { onMonthlyPage, type CustomComponent, type Loan } from "../../lib/types";
 import { Badge, Button, cx, Empty, Field, IconButton, Modal, Skeleton, useToast } from "../../components/ui";
 import { firstOfMonth, initials, money, monthLabel } from "../../lib/format";
 
@@ -70,12 +70,17 @@ export function PayHeads({ items, onChange }: { items: CustomComponent[]; onChan
                   </select>
                 </Field>
                 {c.calc === "monthly"
-                  ? <label className="mb-2 flex cursor-pointer items-center gap-2 text-[12px] text-ink-2"><input type="checkbox" className="size-4 accent-wine-700" checked={c.show_monthly !== false} onChange={(e) => edit(i, { show_monthly: e.target.checked })} />Show on <b>Monthly inputs</b> page</label>
+                  ? <p className="mb-2 text-[12px] text-ink-3">Entered every month on the <b>Monthly inputs</b> page.</p>
                   : c.calc === "per_employee"
                   ? <Button type="button" variant="secondary" className="mb-0" icon={<Users className="size-4" />} onClick={() => setAmountsFor(c)}>Amounts</Button>
                   : <Field label={c.calc === "fixed" ? "Amount (₹)" : "Percent"}><input className="input num" type="number" min={0} step="any" value={c.value} onChange={(e) => edit(i, { value: Number(e.target.value) })} /></Field>}
                 <IconButton label={`Remove ${c.name}`} className="mb-0.5 hover:text-bad" onClick={() => remove(c)}><Trash2 className="size-4" /></IconButton>
               </div>
+              <label className="mt-3 flex cursor-pointer items-center gap-2 border-t border-line pt-3 text-[13px] text-ink-2">
+                <input type="checkbox" className="size-4 accent-wine-700" checked={onMonthlyPage(c)} onChange={(e) => edit(i, { show_monthly: e.target.checked })} />
+                Show on <b>Monthly inputs</b> page
+                <span className="text-[12px] text-ink-3">{c.calc === "monthly" ? "· amount entered there each month" : "· an amount entered there replaces the usual amount for that month"}</span>
+              </label>
               {c.kind === "earning" && (
                 <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-line pt-3 text-[13px]">
                   <label className="inline-flex items-center gap-2">

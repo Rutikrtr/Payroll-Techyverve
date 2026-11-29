@@ -9,7 +9,7 @@ import { firstOfMonth, money, monthLabel, parseYmd, ymd } from "../../lib/format
 import { buildRegister, downloadRegisterXlsx } from "../../lib/register";
 import { buildEcr, buildSheet, currentFy, esiOf, tdsOf, downloadBankFile, downloadBlob, downloadEsi, downloadTdsRegister, fyLabel, fyMonths } from "../../lib/exports";
 import { isStaleChunkError, reloadForNewVersion } from "../../lib/staleChunk";
-import type { Payslip, PayrollRun, SlipTemplate } from "../../lib/types";
+import { onMonthlyPage, type Payslip, type PayrollRun, type SlipTemplate } from "../../lib/types";
 
 const shift = (m: string, n: number) => { const d = parseYmd(m); return ymd(new Date(d.getFullYear(), d.getMonth() + n, 1)); };
 
@@ -191,7 +191,7 @@ export default function Downloads() {
             </Row>
             <Row icon={<ReceiptIndianRupee />} title="Monthly inputs" format="Excel" desc="Only employees with an amount"
               extra={<select aria-label="Which monthly head" className="input h-7 w-auto py-0 text-[12px]" value={miHead} onChange={(e) => setMiHead(e.target.value)}>
-                <option value="">All heads (one file)</option>{(settings?.custom_components ?? []).filter((c) => c.calc === "monthly").map((c) => <option key={c.id} value={c.id}>{c.name} only</option>)}
+                <option value="">All heads (one file)</option>{(settings?.custom_components ?? []).filter(onMonthlyPage).map((c) => <option key={c.id} value={c.id}>{c.name} only</option>)}
               </select>}>
               {V(viewInputs, "vmi", false)}{D("Excel", allowances, "mi", false)}
             </Row>

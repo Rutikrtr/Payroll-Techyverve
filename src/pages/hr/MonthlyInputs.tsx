@@ -6,7 +6,7 @@ import { useAuth } from "../../lib/auth";
 import { useEmployees, useSettings } from "../../lib/hooks";
 import { Badge, Button, Empty, Field, IconButton, Modal, PageHeader, Skeleton, useToast } from "../../components/ui";
 import { firstOfMonth, money, monthLabel, parseYmd, ymd } from "../../lib/format";
-import type { CustomComponent, TravelSlab } from "../../lib/types";
+import { onMonthlyPage, type CustomComponent, type TravelSlab } from "../../lib/types";
 
 /** How a monthly head is worked out on this page. */
 type Mode = "cash" | "travel" | "amount";
@@ -38,7 +38,7 @@ export default function MonthlyInputs() {
   const [slabsOpen, setSlabsOpen] = useState(false);
 
   const branchName = (id: string | null | undefined) => branches.find((b) => b.id === id)?.name ?? "";
-  const heads = useMemo(() => (settings?.custom_components ?? []).filter((c) => c.calc === "monthly" && c.show_monthly !== false), [settings]);
+  const heads = useMemo(() => (settings?.custom_components ?? []).filter(onMonthlyPage), [settings]);
   const slabs = settings?.travel_slabs ?? [];
 
   useEffect(() => { supabase.from("branches").select("id, name").order("name").then(({ data }) => setBranches(data ?? [])); }, []);

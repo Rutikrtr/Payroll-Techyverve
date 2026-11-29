@@ -96,8 +96,10 @@ export function computeSlip(
   const ratio = basis > 0 ? paid / basis : 0;
 
   const heads = s.custom_components ?? [];
-  const headValue = (c: (typeof heads)[number]) =>
-    c.calc === "per_employee" ? extras.headAmounts?.get(c.id) ?? 0 : c.calc === "fixed" ? Number(c.value) : c.calc === "monthly" ? extras.monthly?.get(c.id) ?? 0 : 0;
+  /** A regular head also shown on Monthly inputs: an amount entered there replaces the usual one for this month. */
+  const override = (c: (typeof heads)[number]) => (c.calc !== "monthly" && extras.monthly?.has(c.id) ? extras.monthly.get(c.id)! : null);
+  const headValue = (c: (typeof heads)[number]) => override(c) ??
+    (c.calc === "per_employee" ? extras.headAmounts?.get(c.id) ?? 0 : c.calc === "fixed" ? Number(c.value) : c.calc === "monthly" ? extras.monthly?.get(c.id) ?? 0 : 0);
 
   const earnings: Line[] = [];
   const add = (key: string, label: string, amount: number, group: "fixed" | "variable" = "fixed") => {
@@ -111,7 +113,7 @@ export function computeSlip(
   add("other", "Other Allowance", Number(e.other_allowance) * ratio);
   // Amount-based earning heads (per employee / same for all); prorated for absent days unless switched off.
   for (const c of heads.filter((c) => c.kind === "earning" && (c.calc === "per_employee" || c.calc === "fixed" || c.calc === "monthly"))) {
-    add(`c:${c.id}`, c.name, headValue(c) * (c.prorate === false || c.calc === "monthly" ? 1 : ratio), c.group ?? "fixed");
+    add(`c:${c.id}`, c.name, headValue(c) * (c.prorate === false || c.calc === "monthly" || override(c) != null ? 1 : ratio), c.group ?? "fixed");
   }
   if (s.ot_enabled && ot > 0 && basis > 0) {
     add("ot", `Overtime (${ot} h)`, (monthlyGross(e) / basis / Number(s.standard_hours)) * Number(s.ot_multiplier) * ot, "variable");
@@ -133,7 +135,7 @@ export function computeSlip(
   if (s.pt_enabled) ded("pt", "Professional Tax", professionalTax(s, gross, e.gender));
   if (s.tds_enabled && Number(s.tds_rate) > 0) ded("tds", "Income Tax (TDS)", (gross * Number(s.tds_rate)) / 100);
   for (const c of heads.filter((c) => c.kind === "deduction")) {
-    const amount = c.calc === "pct_basic" ? (basic * Number(c.value)) / 100 : c.calc === "pct_gross" ? (gross * Number(c.value)) / 100 : headValue(c);
+    const amount = override(c) ?? (c.calc === "pct_basic" ? (basic * Number(c.value)) / 100 : c.calc === "pct_gross" ? (gross * Number(c.value)) / 100 : headValue(c));
     ded(`c:${c.id}`, c.name, amount);
   }
   // Loans / advances: the EMI due this month (already capped at the balance), whole rupees.
