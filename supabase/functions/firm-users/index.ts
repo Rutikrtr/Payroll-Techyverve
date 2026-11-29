@@ -78,6 +78,18 @@ Deno.serve(async (req) => {
         return json({ branch: b, login_id: `${firm.code}-${username}` });
       }
 
+      case "create_branch_login": {
+        // Add a branch manager login to a branch that doesn't have one yet (e.g. imported branches).
+        const { data: b } = await admin.from("branches").select("id").eq("id", body.branch_id).eq("firm_id", firm.id).maybeSingle();
+        if (!b) return json({ error: "Branch not found" }, 404);
+        if (await profileFor("branch_id", b.id)) return json({ error: "This branch already has a login" }, 400);
+        const username = slug(String(body.username ?? ""));
+        if (!username) return json({ error: "Login username is required" }, 400);
+        if (!checkPassword(body.password)) return json({ error: "Password must be at least 8 characters" }, 400);
+        await createLogin(`${firm.code}-${username}`, body.password, { role: "branch", branch_id: b.id });
+        return json({ login_id: `${firm.code}-${username}` });
+      }
+
       case "delete_branch": {
         if (!firm.multi_branch) return json({ error: "The office of a single-branch workspace cannot be deleted" }, 403);
         const { data: b } = await admin.from("branches").select("id").eq("id", body.branch_id).eq("firm_id", firm.id).maybeSingle();

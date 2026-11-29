@@ -23,6 +23,13 @@ export default function Branches() {
   const [geo, setGeo] = useState<Row | null>(null);
   const [edit, setEdit] = useState<{ id: string; name: string; code: string; address: string; phone: string; opened_on: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [mk, setMk] = useState<{ branch: Row; username: string; password: string } | null>(null);
+  async function makeLogin(e: FormEvent) {
+    e.preventDefault(); setBusy(true);
+    try { const r = await firmUsers<{ login_id: string }>({ action: "create_branch_login", branch_id: mk!.branch.id, username: mk!.username, password: mk!.password }); toast("ok", `Login created: ${r.login_id}`); setMk(null); load(); }
+    catch (err) { toast("error", (err as Error).message); }
+    setBusy(false);
+  }
 
   async function load() {
     const [{ data: b }, { data: p }, { data: e }, { data: a }] = await Promise.all([
@@ -109,9 +116,10 @@ export default function Branches() {
                     <div key={k} className="rounded-lg bg-canvas py-2.5"><div className="num font-display text-[20px] font-medium">{v}</div><div className="text-[11px] text-ink-3">{k}</div></div>
                   ))}
                 </div>
-                {b.login_id && <div className="mt-4 rounded-lg border border-dashed border-line px-3 py-2 text-[13px]">
-                  <span className="text-ink-3">Kiosk login ID </span><span className="font-mono font-medium">{b.login_id ?? "—"}</span>
-                </div>}
+                <div className="mt-4 rounded-lg border border-dashed border-line px-3 py-2 text-[13px]">
+                  {b.login_id ? <><span className="text-ink-3">Branch login ID </span><span className="font-mono font-medium">{b.login_id}</span></>
+                    : <span className="text-ink-3">No branch login yet. Leave from this branch goes straight to admin.</span>}
+                </div>
                 <div className={`mt-2 flex items-center gap-2 rounded-lg px-3 py-2 text-[13px] ${b.lat != null ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-800"}`}>
                   <LocateFixed className="size-4 shrink-0" />
                   {b.lat != null
@@ -121,7 +129,8 @@ export default function Branches() {
                 <div className="mt-4 flex flex-wrap gap-2 pt-1">
                   <Button size="sm" className="flex-1" icon={<QrIcon className="size-4" />} onClick={() => showQr(b)}>Today's QR</Button>
                   <Button size="sm" variant="secondary" icon={<LocateFixed className="size-4" />} onClick={() => setGeo(b)}>Location</Button>
-                  {b.login_id && <Button size="sm" variant="secondary" icon={<KeyRound className="size-4" />} onClick={() => setPw({ branch: b, value: "" })}>Password</Button>}
+                  {b.login_id ? <Button size="sm" variant="secondary" icon={<KeyRound className="size-4" />} onClick={() => setPw({ branch: b, value: "" })}>Password</Button>
+                    : <Button size="sm" variant="secondary" icon={<KeyRound className="size-4" />} onClick={() => setMk({ branch: b, username: (b.code || b.name).toLowerCase().replace(/[^a-z0-9]/g, ""), password: "" })}>Create login</Button>}
                 </div>
               </section>
             ))}
@@ -151,6 +160,14 @@ export default function Branches() {
       <Modal open={!!pw} onClose={() => setPw(null)} title="Reset branch password" description={pw ? `${pw.branch.name} · ${pw.branch.login_id}` : ""}
         footer={<><Button variant="secondary" onClick={() => setPw(null)}>Cancel</Button><Button type="submit" form="bpw" loading={busy}>Update password</Button></>}>
         <form id="bpw" onSubmit={resetPw}><Field label="New password" hint="8+ characters"><input className="input" required minLength={8} autoComplete="new-password" value={pw?.value ?? ""} onChange={(e) => setPw({ ...pw!, value: e.target.value })} /></Field></form>
+      </Modal>
+
+      <Modal open={!!mk} onClose={() => setMk(null)} title="Create branch login" description={mk ? `${mk.branch.name}. The branch manager signs in with this to see the QR, attendance and approve leave.` : ""}
+        footer={<><Button variant="secondary" onClick={() => setMk(null)}>Cancel</Button><Button type="submit" form="bmk" loading={busy}>Create login</Button></>}>
+        {mk && <form id="bmk" onSubmit={makeLogin} className="space-y-4">
+          <Field label="Login username" hint={`Login ID: ${firm?.code}-${mk.username.toLowerCase().replace(/[^a-z0-9]/g, "") || "branch"}`}><input className="input" required value={mk.username} onChange={(e) => setMk({ ...mk, username: e.target.value })} /></Field>
+          <Field label="Password" hint="8+ characters"><input className="input" required minLength={8} autoComplete="new-password" value={mk.password} onChange={(e) => setMk({ ...mk, password: e.target.value })} /></Field>
+        </form>}
       </Modal>
 
       <Modal open={!!del} onClose={() => setDel(null)} title={`Delete ${del?.name}?`} description="Its kiosk login is removed. Attendance history is kept."
