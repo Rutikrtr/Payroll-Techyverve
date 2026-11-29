@@ -1,3 +1,4 @@
+import { printAs } from "../../lib/print";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 
 import { Building, KeyRound, LocateFixed, MapPin, Pencil, Plus, Printer, QrCode as QrIcon, Trash2, Users } from "lucide-react";
@@ -204,7 +205,7 @@ export default function Branches() {
       </Modal>
 
       <Modal open={!!qr} onClose={() => setQr(null)} title={`${qr?.branch.name} · today's QR`} description="Valid until midnight. Employees scan it to check in, and again to check out."
-        footer={<><Button variant="secondary" onClick={() => setQr(null)}>Close</Button><Button icon={<Printer className="size-4" />} onClick={() => window.print()}>Print</Button></>}>
+        footer={<><Button variant="secondary" onClick={() => setQr(null)}>Close</Button><Button icon={<Printer className="size-4" />} onClick={() => printAs(`QR-${qr?.branch.name ?? "Branch"}-${today()}`)}>Print</Button></>}>
         {qr && <div className="flex flex-col items-center gap-3 py-2">
           <QrCode value={scanUrl(qr.branch.id, qr.token)} size={260} label={`Attendance QR for ${qr.branch.name}`} />
           <Badge tone="wine">{new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })}</Badge>

@@ -1,3 +1,4 @@
+import { useFileTitle } from "../../lib/print";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { Printer } from "lucide-react";
@@ -79,12 +80,12 @@ export default function SalarySheet() {
       .map((g) => ({ ...g, rows: g.rows.sort((a, b) => a.empCode.localeCompare(b.empCode, undefined, { numeric: true })) }));
   }, [reg, emp, slips]);
 
+  useFileTitle(`Salary-Sheet-${month.slice(0, 7)}${branchOnly ? `-${branchOnly}` : ""}`);
   // Open the save-as-PDF dialog once, after all data has loaded.
   const printed = useRef(false);
   useEffect(() => {
     if (!params.get("print") || printed.current || !groups.length || !settings) return;
     printed.current = true;
-    document.title = `Salary-Sheet-${month.slice(0, 7)}${branchOnly ? `-${branchOnly}` : ""}`;
     setTimeout(() => window.print(), 500);
   }, [groups, params, settings, month, branchOnly]);
 

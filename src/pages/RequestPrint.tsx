@@ -1,3 +1,4 @@
+import { useFileTitle } from "../lib/print";
 import { useEffect, useRef, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { Printer } from "lucide-react";
@@ -42,6 +43,7 @@ export default function RequestPrint() {
     })();
   }, [kind, id, profile?.role]);
 
+  useFileTitle(doc ? `${doc.kind === "leave" ? "Leave-Application" : "Expense-Claim"}-${doc.e?.emp_code ?? ""}-${doc.kind === "leave" ? (doc.r as LeaveReq).from_date : (doc.r as Claim).claim_date ?? ""}` : null);
   const logo = heading.logo ? firm?.logo_url ?? null : null;
   const wide = useWideLogo(logo);
 

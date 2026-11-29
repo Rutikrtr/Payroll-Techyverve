@@ -1,3 +1,4 @@
+import { useFileTitle } from "../../lib/print";
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { Printer } from "lucide-react";
@@ -19,6 +20,7 @@ export default function Form16() {
   const { fy: fyParam } = useParams();
   const [params] = useSearchParams();
   const fy = Number(fyParam);
+  useFileTitle(`Form16-PartB-${fyLabel(fy)}`);
   const { firm } = useAuth();
   const [slips, setSlips] = useState<(Payslip & { payroll_runs: { status: string } })[] | null>(null);
 

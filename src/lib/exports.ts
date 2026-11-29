@@ -18,7 +18,8 @@ export const wagesOf = (s: Slip) => s.snapshot.earnings.filter((l) => l.key !== 
 export function downloadBlob(data: BlobPart, type: string, fileName: string) {
   const url = URL.createObjectURL(new Blob([data], { type }));
   const a = document.createElement("a");
-  a.href = url; a.download = fileName; a.click();
+  a.href = url; a.download = fileName; a.style.display = "none";
+  document.body.appendChild(a); a.click(); a.remove(); // attached: some app windows ignore the name otherwise
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 
