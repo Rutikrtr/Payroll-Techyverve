@@ -32,6 +32,14 @@ const isIOS = () => /iPhone|iPad|iPod/i.test(navigator.userAgent) || (/Macintosh
 
 /** Step-by-step help for the employee's phone. */
 export function locationHelp(kind: LocationKind, accuracy?: number): string {
+  if (inNativeApp()) {
+    // Installed Payverve app: settings live under the app itself, never Chrome.
+    const a = accuracy ? ` (±${accuracy} m)` : "";
+    if (kind === "denied") return "Location is off for Payverve. Open phone Settings → Apps → Payverve → Permissions → Location → \"Allow only while using the app\", and turn on \"Use precise location\". Then tap Try again.";
+    if (kind === "rough") return `Your location is too rough to confirm you're at the branch${a}. Open phone Settings → Apps → Payverve → Permissions → Location and turn on "Use precise location". Also turn on Settings → Location → Location services → Google Location Accuracy. Stand near the QR and tap Try again.`;
+    if (kind === "unavailable") return "The phone couldn't find your location. Swipe down from the top and turn on Location. Then tap Try again.";
+    return "Couldn't get your location in time. Make sure Location is on, stand near the QR or a window, and tap Try again.";
+  }
   if (kind === "unsupported") return "This browser can't share location. Open the app in Chrome (Android) or Safari (iPhone).";
   if (kind === "denied") {
     if (isAndroid()) return "Location is blocked for Payverve. In Chrome: ⋮ → Settings → Site settings → Location → payroll.techyverve.workers.dev → Allow. Also check phone Settings → Apps → Chrome → Permissions → Location → Allow, with \"Use precise location\" on. Then tap Try again.";
