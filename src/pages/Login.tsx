@@ -52,7 +52,7 @@ export default function Login() {
   return (
     <div className="grid min-h-screen lg:grid-cols-[1.05fr_1fr]">
       {/* Brand panel */}
-      <section className="relative hidden overflow-hidden bg-[#171415] p-12 text-white lg:flex lg:flex-col">
+      <section className="relative hidden overflow-hidden bg-[#3a0f20] p-12 text-white lg:flex lg:flex-col">
         <Logo light />
         <div className="relative mt-auto max-w-lg">
           <h1 className="font-display text-[48px] font-medium leading-[1.05] tracking-[-0.04em] text-white">
@@ -80,7 +80,7 @@ export default function Login() {
       <section className="flex items-center justify-center px-5 py-12 sm:px-10">
         <div className="w-full max-w-[400px]">
           <div className="lg:hidden mb-10"><Logo /></div>
-          <h2 className="text-[28px] font-medium tracking-[-0.02em]">{setup ? "Set up your platform" : "Welcome back"}</h2>
+          <h2 className="text-[28px] font-medium tracking-[-0.02em]">{setup ? "Set up your platform" : "Sign in to Payverve"}</h2>
           <p className="mt-1.5 text-ink-3">
             {setup ? "Create the super admin account. You'll use it to onboard firms."
               : mode === "employee" ? "Enter your login ID and the one-time code from your admin. You stay signed in on this phone."

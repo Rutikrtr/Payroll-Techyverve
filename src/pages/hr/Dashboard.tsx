@@ -98,7 +98,7 @@ export default function Dashboard() {
 
       {/* Bento row 1 */}
       <div className="grid gap-4 grid-cols-2 xl:grid-cols-5">
-        <div className="col-span-2 relative overflow-hidden rounded-xl bg-[#14060c] p-6 text-white shadow-card">
+        <div className="col-span-2 relative overflow-hidden rounded-xl bg-[#3a0f20] p-6 text-white shadow-card">
           <div className="pointer-events-none absolute -right-16 -top-20 size-64 rounded-full bg-wine-600/50 blur-3xl" aria-hidden />
           <div className="relative flex items-start justify-between gap-6">
             <div>

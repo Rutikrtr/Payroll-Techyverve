@@ -116,7 +116,7 @@ function BranchDashboard() {
     <PortalLayout subtitle={`${data.branch.name} branch`}>
       <div className="grid gap-4 lg:grid-cols-[380px_1fr]">
         <div className="space-y-4">
-          <section className="relative overflow-hidden rounded-2xl bg-[#14060c] p-6 text-white shadow-card">
+          <section className="relative overflow-hidden rounded-2xl bg-[#3a0f20] p-6 text-white shadow-card">
             <div className="pointer-events-none absolute -right-20 -top-24 size-64 rounded-full bg-wine-600/50 blur-3xl" aria-hidden />
             <div className="relative">
               <div className="flex items-center justify-between">
@@ -186,7 +186,7 @@ function BranchDashboard() {
       </div>
 
       {full && data.token && (
-        <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#14060c] p-6 text-white" role="dialog" aria-label="Full screen QR">
+        <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#3a0f20] p-6 text-white" role="dialog" aria-label="Full screen QR">
           <IconButton label="Close full screen" className="absolute right-4 top-4 text-white/70 hover:bg-white/10 hover:text-white" onClick={() => setFull(false)}><X className="size-5" /></IconButton>
           <div className={cx("font-display text-[28px] font-medium")}>{data.branch.name}</div>
           <div className="mb-6 text-white/60">{dateLabel}</div>
