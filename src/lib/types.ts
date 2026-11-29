@@ -13,6 +13,7 @@ export interface Firm {
   hr_email: string; logo_url: string | null; employee_limit: number; status: "active" | "suspended"; created_at: string;
   features?: import("./features").Features | null;
   short_name?: string | null; org_type?: "general" | "bank"; shift_wise?: boolean; language?: "en" | "en_mr"; multi_admin?: boolean;
+  /** Company credit shown in the app (super admin chooses) */ branding?: "techyverve" | "snmastermind" | "none"; updated_at?: string;
 }
 
 /**

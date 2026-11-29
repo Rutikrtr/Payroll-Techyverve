@@ -93,6 +93,7 @@ export default function FirmDetail() {
           <Row k="Workspace" v={firm.multi_branch ? "Multi-branch" : "Single branch"} /><Row k="Firm code" v={firm.code} /><Row k="Short name" v={firm.short_name} />
           <Row k="Client type" v={firm.org_type === "bank" ? "Bank / credit society" : "General business"} />
           <Row k="Shifts" v={firm.shift_wise ? "Shift-wise (per employee)" : "One shift"} />
+          <Row k="Company credit" v={firm.branding === "techyverve" ? "Techyverve" : firm.branding === "none" ? "Nothing" : "SN Mastermind"} />
           <Row k="Language" v={firm.language === "en_mr" ? "English + Marathi" : "English"} />
           <Row k="Admin logins" v={firm.multi_admin ? "Multiple" : "One"} />
           <Row k="Features" v={FEATURES.filter((ft) => firm.features?.[ft.key]).map((ft) => ft.title).join(", ") || "Core payroll only"} />

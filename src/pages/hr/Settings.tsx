@@ -1,18 +1,18 @@
 import { hasFeature } from "../../lib/features";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
-import { CalendarDays, Plus, Save, Trash2 } from "lucide-react";
+import { CalendarDays, LogOut, Plus, Save, Trash2 } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import { useAuth } from "../../lib/auth";
 import type { CustomComponent, FirmSettings, Holiday, LeavePolicy, LeaveRule, PtSlab, Shift, SlipTemplate } from "../../lib/types";
 import { Button, cx, Empty, Field, IconButton, PageHeader, Skeleton, Switch, Tabs, useToast } from "../../components/ui";
-import { useSettings } from "../../lib/hooks";
+import { useSettings, invalidate } from "../../lib/hooks";
 import { Loans, PayHeads } from "./PayHeadsLoans";
 import Payslip, { SAMPLE_SLIP } from "../../components/Payslip";
 import LogoUpload from "../../components/LogoUpload";
 import { dateLabel, firstOfMonth, today } from "../../lib/format";
 
-type Tab = "attendance" | "deductions" | "components" | "loans" | "payslip" | "holidays";
+type Tab = "attendance" | "deductions" | "components" | "loans" | "payslip" | "holidays" | "account";
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const ACCENTS = ["#7b1e3a", "#081026", "#4b5bfc", "#12805c", "#b45309", "#5e1630"];
 
@@ -30,7 +30,7 @@ export default function Settings() {
   const [params, setParams] = useSearchParams();
   const tab = (params.get("tab") as Tab) || "attendance";
   const { settings, setSettings } = useSettings();
-  const { firm: myFirm } = useAuth();
+  const { firm: myFirm, profile, session, signOut } = useAuth();
   const [saved, setSaved] = useState<FirmSettings | null>(null);
   const [busy, setBusy] = useState(false);
   const toast = useToast();
@@ -51,7 +51,7 @@ export default function Settings() {
     const { error } = await supabase.from("firm_settings").update({ ...rest, updated_at: new Date().toISOString() }).eq("firm_id", firm_id);
     setBusy(false);
     if (error) return toast("error", error.message);
-    setSaved(s); toast("ok", "Settings saved. New rules apply to the next payroll you generate.");
+    invalidate("settings"); setSaved(s); toast("ok", "Settings saved. New rules apply to the next payroll you generate.");
   }
 
   if (!settings) return <Skeleton className="h-96" />;
@@ -59,13 +59,27 @@ export default function Settings() {
   return (
     <>
       <PageHeader title="Settings" subtitle="Attendance rules, deductions and payslip format for your firm."
-        actions={tab !== "holidays" && tab !== "loans" && <Button icon={<Save className="size-4" />} loading={busy} disabled={!dirty} onClick={save}>{dirty ? "Save changes" : "Saved"}</Button>} />
+        actions={tab !== "holidays" && tab !== "loans" && tab !== "account" && <Button icon={<Save className="size-4" />} loading={busy} disabled={!dirty} onClick={save}>{dirty ? "Save changes" : "Saved"}</Button>} />
       <Tabs value={tab} onChange={(t) => setParams({ tab: t })} items={[
         { value: "attendance", label: "Attendance rules" }, { value: "deductions", label: "Salary & deductions" },
         { value: "components", label: "Pay heads" }, { value: "loans", label: "Loans & advances" }, { value: "payslip", label: "Logo & payslip" }, { value: "holidays", label: "Holidays" },
+        { value: "account", label: "Account" },
       ]} />
 
       <div className="mt-5 space-y-4">
+        {tab === "account" && (
+          <Card title="Your account" description="The login you're signed in with on this device.">
+            <div className="flex flex-wrap items-center gap-4">
+              <div className="flex size-12 items-center justify-center rounded-full bg-wine-50 text-[15px] font-semibold text-wine-700">{(profile?.full_name || session?.user.email || "A").trim().slice(0, 1).toUpperCase()}</div>
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-[15px] font-medium">{profile?.full_name || "Firm admin"}</div>
+                <div className="truncate text-[13px] text-ink-3">{profile?.login_id || session?.user.email}</div>
+                <div className="text-[12px] text-ink-3">Firm admin · {myFirm?.short_name || myFirm?.name}</div>
+              </div>
+              <Button variant="secondary" icon={<LogOut className="size-4" />} onClick={signOut}>Sign out</Button>
+            </div>
+          </Card>
+        )}
         {tab === "attendance" && (<>
           <Card title="Working week" description="Weekly offs are paid and never counted as absence.">
             <div className="flex flex-wrap gap-2" role="group" aria-label="Weekly off days">

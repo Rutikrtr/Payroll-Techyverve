@@ -1,7 +1,7 @@
 {
-  "versionCode": 15,
-  "versionName": "2.7.1",
+  "versionCode": 16,
+  "versionName": "2.7.2",
   "url": "https://payroll.techyverve.workers.dev/downloads/techyverve.apk",
-  "notes": "Updated branding: Powered by SN Mastermind Software Pvt Ltd.",
+  "notes": "Faster: opens quicker and uses less mobile data.",
   "minVersionCode": 0
 }

@@ -6,7 +6,7 @@ import { supabase } from "../../lib/supabase";
 import type { Firm } from "../../lib/types";
 import { Badge, Button, Empty, PageHeader, Skeleton } from "../../components/ui";
 import { compact, initials, money } from "../../lib/format";
-import { useAuth } from "../../lib/auth";
+import { useAuth, FIRM_COLS } from "../../lib/auth";
 import InstallApp from "../../components/InstallApp";
 
 type Stat = { firm_id: string; employees: number; present_today: number; last_payroll: string | null; last_net: number | null };
@@ -30,8 +30,8 @@ export default function Overview() {
   const [stats, setStats] = useState<Stat[]>([]);
 
   useEffect(() => {
-    Promise.all([supabase.from("firms").select("*").order("created_at", { ascending: false }), supabase.rpc("platform_stats")])
-      .then(([f, s]) => { setFirms(f.data ?? []); setStats((s.data as Stat[]) ?? []); });
+    Promise.all([supabase.from("firms").select(FIRM_COLS).order("created_at", { ascending: false }), supabase.rpc("platform_stats")])
+      .then(([f, s]) => { setFirms((f.data ?? []) as unknown as Firm[]); setStats((s.data as Stat[]) ?? []); });
   }, []);
 
   const byId = Object.fromEntries(stats.map((s) => [s.firm_id, s]));

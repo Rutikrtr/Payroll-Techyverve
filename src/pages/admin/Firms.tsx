@@ -1,3 +1,4 @@
+import { FIRM_COLS } from "../../lib/auth";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Building2, ChevronRight, Plus, Search } from "lucide-react";
@@ -22,10 +23,10 @@ export default function Firms() {
 
   async function load() {
     const [{ data: f }, { data: s }] = await Promise.all([
-      supabase.from("firms").select("*").order("created_at", { ascending: false }),
+      supabase.from("firms").select(FIRM_COLS).order("created_at", { ascending: false }),
       supabase.rpc("platform_stats"),
     ]);
-    setFirms(f ?? []);
+    setFirms((f ?? []) as unknown as Firm[]); // list without logos (not shown here)
     setStats(Object.fromEntries(((s as Stat[]) ?? []).map((x) => [x.firm_id, x])));
   }
   useEffect(() => { load(); }, []);

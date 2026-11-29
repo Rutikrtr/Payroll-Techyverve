@@ -3,6 +3,27 @@ import { Capacitor } from "@capacitor/core";
 import type { Session } from "@supabase/supabase-js";
 import { linkThisDevice, restoreDeviceLogin, supabase } from "./supabase";
 import type { Firm, Profile, Role } from "./types";
+import { clearCache } from "./hooks";
+
+/**
+ * The firm record without its logo (the logo is ~26 KB as text and rarely changes). The logo is kept on this
+ * device and downloaded again only when the firm record changes (its updated_at), so opening the app costs
+ * a small request instead of the whole picture every time.
+ */
+export const FIRM_COLS = "id, code, multi_branch, name, legal_name, industry, address, city, state, pincode, country, gstin, pan, tan, pf_code, esi_code, contact_name, contact_email, contact_phone, hr_email, employee_limit, status, created_at, updated_at, features, short_name, org_type, shift_wise, language, multi_admin, branding";
+async function loadFirm(id: string): Promise<Firm | null> {
+  const { data: f } = await supabase.from("firms").select(FIRM_COLS).eq("id", id).maybeSingle();
+  if (!f) return null;
+  const key = `payverve-logo:${id}`;
+  try {
+    const c = JSON.parse(localStorage.getItem(key) ?? "null") as { at: string; url: string | null } | null;
+    if (c && c.at === f.updated_at) return { ...(f as Firm), logo_url: c.url };
+  } catch { /* no storage */ }
+  const { data: l } = await supabase.from("firms").select("logo_url").eq("id", id).maybeSingle();
+  const url = (l?.logo_url as string | null) ?? null;
+  try { localStorage.setItem(key, JSON.stringify({ at: f.updated_at, url })); } catch { /* storage full: fine, fetched next time */ }
+  return { ...(f as Firm), logo_url: url };
+}
 
 /** Landing page for each role. */
 export const HOME: Record<Role, string> = { superadmin: "/admin", hr: "/app", branch: "/branch", employee: "/me" };
@@ -26,13 +47,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   async function load(s: Session | null) {
     setSession(s);
+    clearCache(); // another user (or signed out): never show the previous user's cached lists
     if (!s) { setProfile(null); setFirm(null); setLoading(false); return; }
     const { data: p } = await supabase.from("profiles").select("*").eq("id", s.user.id).maybeSingle();
     setProfile(p);
     if (p?.role === "employee" && Capacitor.isNativePlatform()) linkThisDevice();
     if (p?.firm_id) {
-      const { data: f } = await supabase.from("firms").select("*").eq("id", p.firm_id).maybeSingle();
-      setFirm(f);
+      setFirm(await loadFirm(p.firm_id));
     } else setFirm(null);
     setLoading(false);
   }
@@ -85,8 +106,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     session, profile, firm, loading,
     refreshFirm: async () => {
       if (!profile?.firm_id) return;
-      const { data } = await supabase.from("firms").select("*").eq("id", profile.firm_id).maybeSingle();
-      setFirm(data);
+      setFirm(await loadFirm(profile.firm_id));
     },
     signOut: async () => { await supabase.auth.signOut(); },
   };

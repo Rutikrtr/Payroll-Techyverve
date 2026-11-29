@@ -1,3 +1,4 @@
+import { invalidate } from "../../lib/hooks";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, ArrowRightLeft, Building, Copy, FileText, KeyRound, Lock, LogOut, MessageCircle, Smartphone, UserX } from "lucide-react";
@@ -77,7 +78,7 @@ export default function EmployeeProfile() {
     const { error } = await supabase.rpc("transfer_employee", { p_employee: id, p_to_branch: move!.to, p_date: move!.date, p_note: move!.note || null });
     setBusy(false);
     if (error) return toast("error", error.message);
-    toast("ok", `${emp!.full_name} moved to ${branchName(move!.to)}`); setMove(null); load();
+    invalidate("employees"); toast("ok", `${emp!.full_name} moved to ${branchName(move!.to)}`); setMove(null); load();
   }
 
   async function act(action: "create_employee_login" | "generate_code" | "logout_device" | "revoke_employee_login") {

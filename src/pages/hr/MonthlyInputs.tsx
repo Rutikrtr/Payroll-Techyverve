@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { Banknote, CalendarClock, Car, ChevronLeft, ChevronRight, Copy, Lock, Minus, Plus, Save, Search, Trash2 } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import { useAuth } from "../../lib/auth";
-import { useEmployees, useSettings } from "../../lib/hooks";
+import { useEmployees, useSettings, invalidate } from "../../lib/hooks";
 import { Badge, Button, Empty, Field, IconButton, Modal, PageHeader, Skeleton, useToast } from "../../components/ui";
 import { firstOfMonth, money, monthLabel, parseYmd, ymd } from "../../lib/format";
 import { onMonthlyPage, type CustomComponent, type TravelSlab } from "../../lib/types";
@@ -156,6 +156,7 @@ export default function MonthlyInputs() {
       const bad = res.find((x) => x.error);
       if (bad) { setBusy(false); return toast("error", bad.error!.message); }
     }
+    if (updates.length) invalidate("employees");
     setBusy(false); setSaved(JSON.stringify(grid));
     toast("ok", `Saved for ${monthLabel(month)}. Run payroll to include them.`);
   }
@@ -292,7 +293,7 @@ export default function MonthlyInputs() {
           const { error } = await supabase.from("firm_settings").update({ travel_slabs: slabs }).eq("firm_id", firm!.id);
           setBusy(false);
           if (error) return toast("error", error.message);
-          toast("ok", "Travel rates saved"); setSlabsOpen(false);
+          invalidate("settings"); toast("ok", "Travel rates saved"); setSlabsOpen(false);
         }}>Save rates</Button></>}>
         <div className="space-y-2">
           {slabs.map((x, i) => (

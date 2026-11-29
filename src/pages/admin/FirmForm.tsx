@@ -8,7 +8,7 @@ export type FirmDraft = Partial<Firm>;
 export const emptyFirm: FirmDraft = {
   name: "", code: "", multi_branch: false, legal_name: "", industry: "", address: "", city: "", state: "", pincode: "", country: "India",
   gstin: "", pan: "", tan: "", pf_code: "", esi_code: "", contact_name: "", contact_email: "", contact_phone: "",
-  hr_email: "", employee_limit: 50, features: {}, short_name: "", org_type: "general", shift_wise: false, language: "en", multi_admin: false,
+  hr_email: "", employee_limit: 50, features: {}, short_name: "", org_type: "general", shift_wise: false, language: "en", multi_admin: false, branding: "snmastermind",
 };
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -64,6 +64,11 @@ export default function FirmForm({ value, onChange, showHr }: { value: FirmDraft
       <Choice title="Attendance shifts" value={!!value.shift_wise} onPick={(v) => onChange({ ...value, shift_wise: v })} options={[
         [false, "One shift for everyone", "Same start time and late rule for all employees."],
         [true, "Shift-wise", "HR creates shifts (Morning, General…) and gives each employee their own shift. Late is checked per shift."],
+      ]} />
+      <Choice title="Company credit in the app" value={(value.branding ?? "snmastermind") as "techyverve" | "snmastermind" | "none"} onPick={(v) => onChange({ ...value, branding: v })} options={[
+        ["snmastermind", "SN Mastermind", "Sidebar shows \"Powered by SN Mastermind Software Pvt Ltd\" with www.snmastermind.co.in."],
+        ["techyverve", "Techyverve", "Sidebar shows \"Techyverve Payroll · By SN Mastermind Software Private Limited\" with both websites."],
+        ["none", "Nothing", "No company credit in the client's app."],
       ]} />
       <Choice title="Language" value={(value.language ?? "en") as "en" | "en_mr"} onPick={(v) => onChange({ ...value, language: v })} options={[
         ["en", "English", "Employee names in English only."],
