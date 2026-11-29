@@ -205,9 +205,9 @@ export default function Downloads() {
               <Row icon={<ShieldCheck />} title="PF ECR" format="Text" desc="EPFO upload file (needs UAN)">
                 {V(viewEcr)}{D("TXT", ecr, "ecr")}
               </Row>
-              <Row icon={<ShieldCheck />} title="ESI contribution" format="Excel" desc="ESIC monthly sheet">
+              {settings?.esi_enabled && <Row icon={<ShieldCheck />} title="ESI contribution" format="Excel" desc="ESIC monthly sheet">
                 {V(viewEsi)}{D("Excel", esi, "esi")}
-              </Row>
+              </Row>}
             </>}
             {hasFeature(firm, "tds") && (
               <Row icon={<ScrollText />} title="TDS" format="Excel" desc="Yearly TDS and Form 16"

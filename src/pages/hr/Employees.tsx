@@ -209,14 +209,14 @@ export default function Employees() {
             <Group title="Statutory & bank">
               <Field label="PAN"><input className="input uppercase" {...set("pan")} /></Field>
               <Field label="UAN (PF)"><input className="input" {...set("uan")} /></Field>
-              <Field label="ESI number"><input className="input" {...set("esi_number")} /></Field>
+              {settings?.esi_enabled && <Field label="ESI number"><input className="input" {...set("esi_number")} /></Field>}
               <Field label="Bank name"><input className="input" {...set("bank_name")} /></Field>
               <Field label="Account number"><input className="input num" {...set("bank_account")} /></Field>
               <Field label="IFSC"><input className="input uppercase" {...set("ifsc")} /></Field>
             </Group>
             <div className="divide-y divide-line rounded-xl border border-line px-4">
               <Switch label="PF applicable" description="Deduct employee provident fund" checked={!!draft.pf_applicable} onChange={(v) => setDraft({ ...draft, pf_applicable: v })} />
-              <Switch label="ESI applicable" description="Deduct ESI when gross is under the threshold" checked={!!draft.esi_applicable} onChange={(v) => setDraft({ ...draft, esi_applicable: v })} />
+              {settings?.esi_enabled && <Switch label="ESI applicable" description="Deduct ESI when gross is under the threshold" checked={!!draft.esi_applicable} onChange={(v) => setDraft({ ...draft, esi_applicable: v })} />}
               <Switch label="Active" description="Inactive employees are excluded from attendance and payroll" checked={draft.status === "active"} onChange={(v) => setDraft({ ...draft, status: v ? "active" : "inactive" })} />
             </div>
             {draft.id && (

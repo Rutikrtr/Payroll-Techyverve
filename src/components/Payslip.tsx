@@ -2,7 +2,7 @@ import { Banner, useWideLogo } from "./Letterhead";
 import type { Firm, FirmSettings, Line, SlipSnapshot } from "../lib/types";
 import { amountInWords, dateLabel, money2, monthLabel } from "../lib/format";
 
-type Opts = Pick<FirmSettings, "slip_template" | "slip_accent" | "slip_show_bank" | "slip_show_attendance" | "slip_show_logo" | "slip_amount_in_words" | "slip_footer"> & Partial<Pick<FirmSettings, "slip_firm_name">>;
+type Opts = Pick<FirmSettings, "slip_template" | "slip_accent" | "slip_show_bank" | "slip_show_attendance" | "slip_show_logo" | "slip_amount_in_words" | "slip_footer"> & Partial<Pick<FirmSettings, "slip_firm_name" | "esi_enabled">>;
 
 interface Props { firm: Firm; opts: Opts; month: string; slip: SlipSnapshot }
 
@@ -30,8 +30,9 @@ function infoPairs(s: SlipSnapshot, opts: Opts) {
     ["Employee name", e.full_name], ["Employee code", e.emp_code],
     ["Designation", e.designation || "—"], ["Department", e.department || "—"],
     ["Date of joining", dateLabel(e.date_of_joining)], ["PAN", e.pan || "—"],
-    ["UAN", e.uan || "—"], ["ESI no.", e.esi_number || "—"],
+    ["UAN", e.uan || "—"],
   ];
+  if (opts.esi_enabled !== false) pairs.push(["ESI no.", e.esi_number || "—"]);
   if (opts.slip_show_bank) pairs.push(["Bank", e.bank_name || "—"], ["Account no.", e.bank_account || "—"]);
   return pairs;
 }
