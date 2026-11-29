@@ -3,9 +3,13 @@
   "appName": "Payverve",
   "webDir": "dist",
   "server": {
-    "url": "https://payroll.techyverve.workers.dev",
     "androidScheme": "https",
-    "allowNavigation": ["payroll.techyverve.workers.dev", "aepgxlyakbdxymhypont.supabase.co"]
+    "allowNavigation": [
+      "aepgxlyakbdxymhypont.supabase.co"
+    ]
   },
-  "android": { "path": "android-native", "backgroundColor": "#1d0810" }
+  "android": {
+    "path": "android-native",
+    "backgroundColor": "#1d0810"
+  }
 }

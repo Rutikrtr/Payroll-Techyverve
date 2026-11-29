@@ -1,5 +1,7 @@
 import React, { lazy, Suspense } from "react";
 import ReactDOM from "react-dom/client";
+import { Capacitor } from "@capacitor/core";
+import NativeShell from "./components/NativeShell";
 
 // Installed desktop app with the title bar hidden: tint the window buttons' strip like the page, not wine.
 const wco = window.matchMedia?.("(display-mode: window-controls-overlay)");
@@ -67,13 +69,14 @@ installStaleChunkRecovery();
 installUpdateCheck();
 
 // Installable app (PWA). Skipped in dev so Vite hot reload is never served from cache.
-if ("serviceWorker" in navigator && import.meta.env.PROD) {
+if ("serviceWorker" in navigator && import.meta.env.PROD && !Capacitor.isNativePlatform()) {
   window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js"));
 }
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <BrowserRouter>
+      <NativeShell />
       <AuthProvider>
         <ToastProvider>
           <Suspense fallback={<Spinner />}>

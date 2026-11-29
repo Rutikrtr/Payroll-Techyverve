@@ -1,4 +1,5 @@
-// Builds the native Payverve Android app (Capacitor shell around the live site, native GPS + camera).
+// Builds the native Payverve Android app: the whole web app bundled inside (works without the website),
+// native GPS, camera and print. Outputs a signed APK to share and a signed AAB for the Play Store.
 // Same package id and signing key as the earlier app, so it installs as an update.
 // Usage: npx vite build && npx cap sync android && node android/build-native.cjs
 const fs = require("fs");
@@ -16,7 +17,7 @@ const env = { ...process.env, JAVA_HOME, ANDROID_HOME, ANDROID_SDK_ROOT: ANDROID
 const run = (cmd, args, cwd) => execFileSync("cmd.exe", ["/c", cmd, ...args], { cwd, env, stdio: "inherit" });
 
 fs.writeFileSync(path.join(PROJECT, "local.properties"), "sdk.dir=" + ANDROID_HOME.split(path.sep).join("/") + "\n");
-run(path.join(PROJECT, "gradlew.bat"), ["assembleRelease", "--no-daemon", "-q"], PROJECT);
+run(path.join(PROJECT, "gradlew.bat"), ["assembleRelease", "bundleRelease", "--no-daemon", "-q"], PROJECT);
 
 const BT = path.join(ANDROID_HOME, "build-tools", fs.readdirSync(path.join(ANDROID_HOME, "build-tools")).sort().pop());
 const unsigned = path.join(PROJECT, "app", "build", "outputs", "apk", "release", "app-release-unsigned.apk");
@@ -27,3 +28,10 @@ run(path.join(BT, "apksigner.bat"), ["sign", "--ks", KEYSTORE, "--ks-key-alias",
 run(path.join(BT, "apksigner.bat"), ["verify", signed], PROJECT);
 fs.rmSync(signed + ".idsig", { force: true });
 console.log("APK:", signed, fs.statSync(signed).size, "bytes");
+
+// Play Store upload bundle, signed with the same key (outside the repo, next to the keystore).
+const aab = path.join(PROJECT, "app", "build", "outputs", "bundle", "release", "app-release.aab");
+const aabOut = path.join(SIGNING, "payverve-playstore.aab");
+fs.copyFileSync(aab, aabOut);
+run(path.join(JAVA_HOME, "bin", "jarsigner.exe"), ["-keystore", KEYSTORE, "-storepass", password, "-keypass", password, "-sigalg", "SHA256withRSA", "-digestalg", "SHA-256", aabOut, "techyverve"], PROJECT);
+console.log("AAB:", aabOut, fs.statSync(aabOut).size, "bytes");
