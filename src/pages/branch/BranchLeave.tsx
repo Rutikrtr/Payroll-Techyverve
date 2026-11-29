@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { CalendarCheck, Check, Download, FileText, X } from "lucide-react";
 import { supabase } from "../../lib/supabase";
+import { useLive } from "../../lib/live";
 import { Badge, Button, Field, Modal, useToast } from "../../components/ui";
 import { LeaveApplication, leaveStage } from "../../components/Application";
 import { dateLabel } from "../../lib/format";
@@ -20,14 +21,15 @@ export default function BranchLeave() {
     const { data, error } = await supabase.rpc("branch_leave_requests");
     if (!error) setRows((data as Row[]) ?? []);
   }, []);
-  useEffect(() => { load(); const i = setInterval(() => document.visibilityState === "visible" && load(), 60_000); return () => clearInterval(i); }, [load]);
+  useEffect(() => { load(); const i = setInterval(() => document.visibilityState === "visible" && load(), 120_000); return () => clearInterval(i); }, [load]);
+  useLive(["leave_requests"], load);
 
   async function confirm() {
     if (!act) return;
     setBusy(true);
     const { error } = await supabase.rpc("branch_decide_leave", { p_id: act.row.id, p_status: act.status, p_note: act.note.trim() || null });
     setBusy(false);
-    if (error) return toast("error", error.message);
+    if (error) { toast("error", /already/i.test(error.message) ? "This request changed meanwhile (for example the employee cancelled it). The list is updated." : error.message); setAct(null); setOpen(null); load(); return; }
     toast("ok", act.status === "approved" ? "Approved. Sent to the admin for final approval." : "Leave rejected");
     setAct(null); setOpen(null); load();
   }

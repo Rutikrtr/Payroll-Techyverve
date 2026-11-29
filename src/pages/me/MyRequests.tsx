@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { CalendarPlus, Download, ReceiptIndianRupee, X } from "lucide-react";
 import { supabase } from "../../lib/supabase";
+import { useLive } from "../../lib/live";
 import { useAuth } from "../../lib/auth";
 import { hasFeature } from "../../lib/features";
 import { Badge, Button, Empty, Field, Modal, Skeleton, useToast, type Tone } from "../../components/ui";
@@ -50,6 +51,13 @@ export default function MyRequests({ me }: { me: Employee }) {
     }
   }
   useEffect(() => { load(); }, [me.id, leaveOn, claimsOn, settings]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Live: approvals by the branch manager or admin appear right away.
+  useLive(["leave_requests", "reimbursements"], load, leaveOn || claimsOn);
+  useEffect(() => {
+    if (!openReq) return;
+    const fresh = openReq.kind === "leave" ? leaves?.find((x) => x.id === openReq.l.id) : claims?.find((x) => x.id === openReq.c.id);
+    if (fresh) setOpenReq(openReq.kind === "leave" ? { kind: "leave", l: fresh as LeaveReq } : { kind: "claim", c: fresh as Claim });
+  }, [leaves, claims]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function applyLeave(e: FormEvent) {
     e.preventDefault();
@@ -70,8 +78,10 @@ export default function MyRequests({ me }: { me: Employee }) {
   }
 
   async function cancel(table: "leave_requests" | "reimbursements", id: string) {
-    const { error } = await supabase.from(table).update({ status: "cancelled" }).eq("id", id);
+    // Only a pending request can be withdrawn; if it was decided meanwhile, nothing changes and we say so.
+    const { data, error } = await supabase.from(table).update({ status: "cancelled" }).eq("id", id).eq("status", "pending").select("id");
     if (error) return toast("error", error.message);
+    if (!data?.length) { toast("error", "This request was already decided, so it can't be cancelled. Ask your HR."); return load(); }
     toast("ok", "Request cancelled"); load();
   }
 

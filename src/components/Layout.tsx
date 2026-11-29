@@ -1,7 +1,9 @@
-import { Suspense, useEffect, useState, type ReactNode } from "react";
+import { Suspense, useCallback, useEffect, useState, type ReactNode } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { Building, Building2, CalendarCheck, CalendarClock, ChevronDown, Database, Download, Globe, FileText, ClipboardCheck, LayoutDashboard, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Settings, MessageSquareText, Users, X } from "lucide-react";
 import { useAuth } from "../lib/auth";
+import { supabase } from "../lib/supabase";
+import { useLive } from "../lib/live";
 import { cx, IconButton, Skeleton } from "./ui";
 import { initials } from "../lib/format";
 import { hasFeature, type FeatureKey } from "../lib/features";
@@ -81,6 +83,19 @@ export default function Layout() {
   const masterActive = master.some((n) => loc.pathname.startsWith(n.to));
   const [masterOpen, setMasterOpen] = useState(masterActive);
   useEffect(() => { if (masterActive) setMasterOpen(true); }, [masterActive]);
+  // Live count of leave and claims waiting for the admin (leave still with a branch manager isn't counted).
+  const [pendingReq, setPendingReq] = useState(0);
+  const countPending = useCallback(async () => {
+    if (profile?.role !== "hr" || !(hasFeature(firm, "leave") || hasFeature(firm, "reimbursements"))) return;
+    const [{ count: a }, { count: b }] = await Promise.all([
+      hasFeature(firm, "leave") ? supabase.from("leave_requests").select("id", { count: "exact", head: true }).eq("status", "pending").or("branch_status.is.null,branch_status.eq.approved") : Promise.resolve({ count: 0 }),
+      hasFeature(firm, "reimbursements") ? supabase.from("reimbursements").select("id", { count: "exact", head: true }).eq("status", "pending") : Promise.resolve({ count: 0 }),
+    ]);
+    setPendingReq((a ?? 0) + (b ?? 0));
+  }, [profile?.role, firm]);
+  useEffect(() => { countPending(); }, [countPending]);
+  useLive(["leave_requests", "reimbursements"], countPending, profile?.role === "hr");
+
   const link = (n: Item, mini: boolean) => (
     <NavLink key={n.to} to={n.to} end={n.end} onClick={() => setOpen(false)} title={mini ? n.label : undefined} aria-label={mini ? n.label : undefined}
       className={({ isActive }) => cx(
@@ -88,7 +103,9 @@ export default function Layout() {
         mini ? "justify-center" : "gap-3 px-3",
         isActive ? "nav-active text-white" : "text-white/65 hover:bg-white/[.07] hover:text-white",
       )}>
-      {n.icon}{!mini && n.label}
+      <span className="relative">{n.icon}{mini && n.to === "/app/requests" && pendingReq > 0 && <span className="absolute -right-1.5 -top-1.5 size-2 rounded-full bg-amber-400" aria-hidden />}</span>
+      {!mini && n.label}
+      {!mini && n.to === "/app/requests" && pendingReq > 0 && <span className="num ml-auto rounded-full bg-amber-400/90 px-1.5 text-[11px] font-semibold leading-[18px] text-[#3a0f20]" aria-label={`${pendingReq} waiting`}>{pendingReq}</span>}
     </NavLink>
   );
 

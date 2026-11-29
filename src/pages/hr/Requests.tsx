@@ -3,6 +3,7 @@ import { Navigate } from "react-router-dom";
 import { CalendarCheck, Check, Download, FileText, ReceiptIndianRupee, Search, Undo2, X } from "lucide-react";
 import { ClaimApplication, LeaveApplication, leaveStage } from "../../components/Application";
 import { supabase } from "../../lib/supabase";
+import { useLive } from "../../lib/live";
 import { useAuth } from "../../lib/auth";
 import { hasFeature } from "../../lib/features";
 import { Badge, Button, Empty, Field, Modal, PageHeader, Skeleton, Tabs, useToast } from "../../components/ui";
@@ -40,6 +41,14 @@ export default function Requests() {
     setLeaves((l as unknown as LeaveRow[]) ?? []); setClaims((c as unknown as ClaimRow[]) ?? []);
   }
   useEffect(() => { load(); }, [leaveOn, claimsOn]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Live: a cancel or a new request from an employee (or a branch decision) shows up without a refresh.
+  useLive(["leave_requests", "reimbursements"], load, leaveOn || claimsOn);
+  // Keep an open application in step with the latest data; close it if it's gone.
+  useEffect(() => {
+    if (!open) return;
+    const fresh = open.kind === "leave" ? leaves?.find((x) => x.id === open.row.id) : claims?.find((x) => x.id === open.row.id);
+    if (fresh && fresh !== open.row) setOpen({ kind: open.kind, row: fresh } as typeof open);
+  }, [leaves, claims]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const match = (e: Emp) => [e.full_name, e.emp_code, e.branches?.name ?? ""].some((v) => v.toLowerCase().includes(q.toLowerCase()));
   const leaveList = useMemo(() => (leaves ?? []).filter((l) => (status === "all" || l.status === status) && match(l.employees)), [leaves, status, q]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -56,7 +65,13 @@ export default function Requests() {
       ? await supabase.rpc("decide_leave", { p_id: decide.id, p_status: decide.status, p_note: note })
       : await supabase.rpc("decide_claim", { p_id: decide.id, p_status: decide.status, p_note: note });
     setBusy(false);
-    if (error) return toast("error", error.message);
+    if (error) {
+      // Someone else acted first (employee cancelled, another admin decided): show the latest state instead.
+      const stale = /already|Waiting for the branch/i.test(error.message);
+      toast("error", stale ? `${decide.who}'s request changed meanwhile: ${error.message.replace(/^This request is already /, "it is now ")}. The list is updated.` : error.message);
+      if (stale) { setDecide(null); load(); }
+      return;
+    }
     toast("ok", decide.status === "approved" ? (decide.kind === "leave" ? "Leave approved and marked in attendance" : "Claim approved. It will be paid with the next payroll.") : decide.status === "cancelled" ? "Leave cancelled and removed from attendance" : "Request rejected");
     setDecide(null); setOpen(null); load();
   }
