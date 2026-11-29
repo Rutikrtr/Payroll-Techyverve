@@ -49,7 +49,7 @@ function EmployeeHeader({ subtitle }: { subtitle: string }) {
   const { theme, toggle } = useTheme();
   const name = profile?.full_name || subtitle;
   return (
-    <><div className="wco-bar no-print" aria-hidden>Payverve</div><header className="no-print sticky top-0 z-20 hidden bg-canvas/80 backdrop-blur-xl sm:block" style={{ paddingTop: "env(safe-area-inset-top)" }}>
+    <><div className="wco-bar no-print" aria-hidden /><header className="no-print sticky top-0 z-20 hidden bg-canvas/80 backdrop-blur-xl sm:block" style={{ paddingTop: "env(safe-area-inset-top)" }}>
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:px-6">
         <div className="hidden sm:block"><Logo /></div>
         <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-wine-700 text-[14px] font-semibold text-white ring-2 ring-wine-700/30 sm:hidden" aria-hidden>
