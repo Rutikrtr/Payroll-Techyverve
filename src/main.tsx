@@ -29,6 +29,7 @@ const HrRequests = lazy(() => import("./pages/hr/Requests"));
 const HrMonthly = lazy(() => import("./pages/hr/MonthlyInputs"));
 const HrAi = lazy(() => import("./pages/hr/AiAssistant"));
 const HrForm16 = lazy(() => import("./pages/hr/Form16"));
+const RequestPrint = lazy(() => import("./pages/RequestPrint"));
 const HrEmployeeProfile = lazy(() => import("./pages/hr/EmployeeProfile"));
 const HrPayroll = lazy(() => import("./pages/hr/Payroll"));
 const HrSettings = lazy(() => import("./pages/hr/Settings"));
@@ -101,6 +102,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
               <Route path="/app/slips/:runId" element={<Gate roles={["hr"]}><SlipPrint /></Gate>} />
               <Route path="/app/form16/:fy" element={<Gate roles={["hr"]}><HrForm16 /></Gate>} />
               <Route path="/app/sheet/:month" element={<Gate roles={["hr"]}><SalarySheet /></Gate>} />
+              <Route path="/print/:kind/:id" element={<Gate roles={["hr", "branch", "employee"]}><RequestPrint /></Gate>} />
               <Route path="/branch" element={<Gate roles={["branch"]}><BranchHome /></Gate>} />
               <Route path="/me" element={<Gate roles={["employee"]}><MeHome /></Gate>} />
               <Route path="/me/slips/:runId" element={<Gate roles={["employee"]}><SlipPrint /></Gate>} />

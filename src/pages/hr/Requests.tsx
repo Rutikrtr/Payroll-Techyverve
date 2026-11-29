@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Navigate } from "react-router-dom";
-import { CalendarCheck, Check, FileText, ReceiptIndianRupee, Search, Undo2, X } from "lucide-react";
+import { CalendarCheck, Check, Download, FileText, ReceiptIndianRupee, Search, Undo2, X } from "lucide-react";
 import { ClaimApplication, LeaveApplication, leaveStage } from "../../components/Application";
 import { supabase } from "../../lib/supabase";
 import { useAuth } from "../../lib/auth";
@@ -145,6 +145,8 @@ export default function Requests() {
         description={open ? (open.kind === "leave" ? leaveStage(open.row) : statusLabel(open.row.status)) : undefined}
         footer={open && <>
           <Button variant="secondary" onClick={() => setOpen(null)}>Close</Button>
+          <Button variant="secondary" icon={<FileText className="size-4" />} onClick={() => window.open(`/print/${open.kind}/${open.row.id}`, "_blank")}>View A4</Button>
+          <Button variant="secondary" icon={<Download className="size-4" />} onClick={() => window.open(`/print/${open.kind}/${open.row.id}?print=1`, "_blank")}>PDF</Button>
           {open.kind === "leave" && open.row.status === "pending" && open.row.branch_status !== "pending" && <>
             <Button variant="secondary" icon={<X className="size-4" />} onClick={() => setDecide({ kind: "leave", id: open.row.id, status: "rejected", who: open.row.employees.full_name, note: "" })}>Reject</Button>
             <Button icon={<Check className="size-4" />} onClick={() => setDecide({ kind: "leave", id: open.row.id, status: "approved", who: open.row.employees.full_name, note: "" })}>Approve</Button></>}

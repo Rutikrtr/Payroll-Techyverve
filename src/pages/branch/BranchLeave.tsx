@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { CalendarCheck, Check, FileText, X } from "lucide-react";
+import { CalendarCheck, Check, Download, FileText, X } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import { Badge, Button, Field, Modal, useToast } from "../../components/ui";
 import { LeaveApplication, leaveStage } from "../../components/Application";
@@ -70,6 +70,7 @@ export default function BranchLeave() {
       <Modal open={!!open && !act} onClose={() => setOpen(null)} title="Leave application" description={open ? leaveStage(open) : undefined}
         footer={open && <>
           <Button variant="secondary" onClick={() => setOpen(null)}>Close</Button>
+          <Button variant="secondary" icon={<Download className="size-4" />} onClick={() => window.open(`/print/leave/${open.id}?print=1`, "_blank")}>PDF</Button>
           {open.status === "pending" && open.branch_status === "pending" && <>
             <Button variant="secondary" icon={<X className="size-4" />} onClick={() => setAct({ row: open, status: "rejected", note: "" })}>Reject</Button>
             <Button icon={<Check className="size-4" />} onClick={() => setAct({ row: open, status: "approved", note: "" })}>Approve</Button></>}

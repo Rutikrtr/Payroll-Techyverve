@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { CalendarPlus, ReceiptIndianRupee, X } from "lucide-react";
+import { CalendarPlus, Download, ReceiptIndianRupee, X } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import { useAuth } from "../../lib/auth";
 import { hasFeature } from "../../lib/features";
@@ -192,7 +192,7 @@ export default function MyRequests({ me }: { me: Employee }) {
       </Modal>
       <Modal open={!!openReq} onClose={() => setOpenReq(null)} title={openReq?.kind === "claim" ? "Expense claim" : "Leave application"}
         description={openReq ? (openReq.kind === "leave" ? leaveStage(openReq.l) : statusLabel(openReq.c.status)) : undefined}
-        footer={<Button variant="secondary" onClick={() => setOpenReq(null)}>Close</Button>}>
+        footer={<><Button variant="secondary" onClick={() => setOpenReq(null)}>Close</Button>{openReq && <Button icon={<Download className="size-4" />} onClick={() => window.open(`/print/${openReq.kind}/${openReq.kind === "leave" ? openReq.l.id : openReq.c.id}?print=1`, "_blank")}>Download PDF</Button>}</>}>
         {openReq?.kind === "leave" && <LeaveApplication l={openReq.l} />}
         {openReq?.kind === "claim" && <ClaimApplication c={openReq.c} />}
       </Modal>
