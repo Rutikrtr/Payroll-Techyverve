@@ -1,3 +1,5 @@
+import { Capacitor } from "@capacitor/core";
+
 import { useEffect, useState } from "react";
 
 /** Chrome/Edge/Samsung fire this when the app is installable; we keep it to show our own button. */
@@ -13,7 +15,8 @@ if (typeof window !== "undefined") {
   window.addEventListener("appinstalled", () => { deferred = null; justInstalled = true; notify(); });
 }
 
-export const isStandalone = () =>
+/** Installed: home-screen web app, or the native Payverve Android app. */
+export const isStandalone = () => Capacitor.isNativePlatform() ||
   window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
 
 /**

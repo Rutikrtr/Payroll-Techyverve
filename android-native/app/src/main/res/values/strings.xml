@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Payverve</string>
+    <string name="title_activity_main">Payverve</string>
+    <string name="package_name">com.techyverve.payroll</string>
+    <string name="custom_url_scheme">com.techyverve.payroll</string>
+</resources>

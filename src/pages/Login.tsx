@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Navigate, useSearchParams } from "react-router-dom";
 import { ArrowRight, CalendarCheck, Eye, EyeOff, FileText, ShieldCheck } from "lucide-react";
 import { codeLogin, loginEmail, supabase } from "../lib/supabase";
+import { isStandalone } from "../lib/install";
 import { HOME, useAuth } from "../lib/auth";
 import { Button, cx, Field } from "../components/ui";
 import { Logo } from "../components/Layout";
@@ -28,7 +29,7 @@ export default function Login() {
   const [params] = useSearchParams();
   const next = params.get("next");
   // Installed app / shared employee link opens straight on the employee code sign-in.
-  const standalone = typeof window !== "undefined" && window.matchMedia("(display-mode: standalone)").matches;
+  const standalone = typeof window !== "undefined" && isStandalone();
   const [mode, setMode] = useState<"employee" | "admin">(params.get("as") === "employee" || standalone ? "employee" : "admin");
   const [code, setCode] = useState("");
 

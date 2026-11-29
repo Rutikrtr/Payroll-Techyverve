@@ -9,7 +9,13 @@
  * Temporary errors (no fix yet, timeouts) don't stop the search; only a blocked permission does. If by
  * GIVE_UP_MS we only have a rough reading, we say so instead of sending it (it would be rejected as "too far").
  */
+import { Capacitor } from "@capacitor/core";
+import { Geolocation } from "@capacitor/geolocation";
+
 export interface Fix { lat: number; lng: number; accuracy: number }
+
+/** Running inside the installed Payverve Android app (native GPS available). */
+export const inNativeApp = () => Capacitor.isNativePlatform();
 
 const GOOD_M = 30;
 export const OK_M = 100;
@@ -47,12 +53,17 @@ export function locationHelp(kind: LocationKind, accuracy?: number): string {
 
 /** Current permission state if the browser can tell us ("granted" | "prompt" | "denied"), else null. */
 export async function locationPermission(): Promise<PermissionState | null> {
+  if (inNativeApp()) {
+    try { const p = await Geolocation.checkPermissions(); return p.location === "granted" ? "granted" : p.location === "denied" ? "denied" : "prompt"; }
+    catch { return null; }
+  }
   try { return (await navigator.permissions.query({ name: "geolocation" as PermissionName })).state; }
   catch { return null; }
 }
 
 /** A fresh location. Every call starts a new search; nothing is reused from an earlier attempt. */
 export function getFix(onProgress?: (accuracy: number) => void): Promise<Fix> {
+  if (inNativeApp()) return nativeFix(onProgress);
   return new Promise((resolve, reject) => {
     if (!("geolocation" in navigator)) return reject(new LocationError("unsupported", locationHelp("unsupported")));
 
@@ -95,6 +106,51 @@ export function getFix(onProgress?: (accuracy: number) => void): Promise<Fix> {
         if (b) return finish(null, new LocationError("rough", locationHelp("rough", Math.round(b.coords.accuracy)), Math.round(b.coords.accuracy)));
         const unavailable = (lastError as GeolocationPositionError | null)?.code === 2;
         finish(null, new LocationError(unavailable ? "unavailable" : "timeout", locationHelp(unavailable ? "unavailable" : "timeout")));
+      }
+    }, 500);
+  });
+}
+
+/**
+ * Native app: Android's fused location provider through Capacitor (same rules as the web version, but the phone's
+ * own GPS service, precise-location prompt and permission handling instead of the browser's).
+ */
+async function nativeFix(onProgress?: (accuracy: number) => void): Promise<Fix> {
+  let perm = await Geolocation.checkPermissions().catch(() => null);
+  if (perm?.location !== "granted") perm = await Geolocation.requestPermissions({ permissions: ["location"] }).catch(() => null);
+  if (perm?.location === "denied") throw new LocationError("denied", "Location is blocked for the Payverve app. Open phone Settings → Apps → Payverve → Permissions → Location → Allow, with \"Use precise location\" on. Then tap Try again.");
+  if (perm && perm.location !== "granted" && perm.coarseLocation === "granted")
+    throw new LocationError("rough", "Payverve only has approximate location. Open phone Settings → Apps → Payverve → Permissions → Location and turn on \"Use precise location\". Then tap Try again.");
+
+  return new Promise((resolve, reject) => {
+    const startedAt = Date.now();
+    let best: { lat: number; lng: number; accuracy: number } | null = null;
+    let lastErr = "";
+    let done = false;
+    let watchId: string | null = null;
+    const finish = (fix: Fix | null, err?: LocationError) => {
+      if (done) return;
+      done = true;
+      clearInterval(tick);
+      if (watchId) Geolocation.clearWatch({ id: watchId }).catch(() => {});
+      if (fix) resolve(fix); else reject(err ?? new LocationError("timeout", locationHelp("timeout")));
+    };
+    Geolocation.watchPosition({ enableHighAccuracy: true, maximumAge: 0, timeout: GIVE_UP_MS }, (pos, err) => {
+      if (err || !pos) { lastErr = String(err?.message ?? ""); if (/denied|permission/i.test(lastErr)) finish(null, new LocationError("denied", locationHelp("denied"))); return; }
+      if (pos.timestamp && pos.timestamp < startedAt - 2_000) return;
+      const f = { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: Math.round(pos.coords.accuracy) };
+      if (!best || f.accuracy < best.accuracy) best = f;
+      onProgress?.(best.accuracy);
+      if (best.accuracy <= GOOD_M) finish(best);
+    }).then((id) => { watchId = id; if (done) Geolocation.clearWatch({ id }).catch(() => {}); });
+    const tick = setInterval(() => {
+      const elapsed = Date.now() - startedAt;
+      const b = best as Fix | null;
+      if (b && elapsed >= OK_AFTER_MS && b.accuracy <= OK_M) return finish(b);
+      if (elapsed >= GIVE_UP_MS) {
+        if (b) return finish(null, new LocationError("rough", locationHelp("rough", b.accuracy), b.accuracy));
+        const off = /disabled|unavailable|location services/i.test(lastErr);
+        finish(null, new LocationError(off ? "unavailable" : "timeout", locationHelp(off ? "unavailable" : "timeout")));
       }
     }, 500);
   });
