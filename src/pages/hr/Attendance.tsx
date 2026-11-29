@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { CalendarCheck, CheckCheck, ChevronLeft, ChevronRight, MapPin, Search, Users } from "lucide-react";
 import { supabase } from "../../lib/supabase";
+import { useLive } from "../../lib/live";
 import { useAuth } from "../../lib/auth";
 import type { Attendance as Att, AttStatus, Holiday } from "../../lib/types";
 import { Badge, Button, cx, Empty, IconButton, PageHeader, Skeleton, Tabs, useToast } from "../../components/ui";
@@ -46,6 +47,8 @@ function Daily() {
     supabase.from("attendance").select("*").eq("date", date).then(({ data }) => setRows(new Map((data ?? []).map((a) => [a.employee_id, a]))));
     supabase.from("holidays").select("*").eq("date", date).then(({ data }) => setHolidays(data ?? []));
   }, [date]);
+  // Live: QR check-ins, check-outs and approved leave appear as they happen.
+  useLive(["attendance"], () => supabase.from("attendance").select("*").eq("date", date).then(({ data }) => data && setRows(new Map(data.map((a) => [a.employee_id, a])))));
 
   const kind = settings ? dayKind(date, settings, new Set(holidays.map((h) => h.date))) : "working";
 
@@ -244,6 +247,7 @@ function Monthly() {
     supabase.from("attendance").select("*").gte("date", month).lte("date", end).then(({ data }) => setRows(data ?? []));
     supabase.from("holidays").select("*").gte("date", month).lte("date", end).then(({ data }) => setHolidays(data ?? []));
   }, [month, end]);
+  useLive(["attendance"], () => supabase.from("attendance").select("*").gte("date", month).lte("date", end).then(({ data }) => data && setRows(data)));
 
   const map = useMemo(() => new Map(rows.map((a) => [`${a.employee_id}|${a.date}`, a])), [rows]);
   const hset = new Set(holidays.map((h) => h.date));

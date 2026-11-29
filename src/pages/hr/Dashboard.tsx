@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { ArrowRight, CalendarCheck, CalendarDays, Clock, FileText, PartyPopper, UserMinus, UserX, Users } from "lucide-react";
 import { Area, AreaChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { supabase } from "../../lib/supabase";
+import { useLive } from "../../lib/live";
 import { useAuth } from "../../lib/auth";
 import type { Attendance, Employee, Holiday, PayrollRun } from "../../lib/types";
 import { Badge, Button, Empty, PageHeader, Skeleton } from "../../components/ui";
@@ -41,6 +42,8 @@ export default function Dashboard() {
       supabase.from("payroll_runs").select("*").order("month", { ascending: false }).limit(1).maybeSingle(),
     ]).then(([e, a, h, r]) => { setEmps(e.data ?? []); setAtt(a.data ?? []); setHols(h.data ?? []); setRun(r.data); });
   }, [t]);
+  // Live: "Present today" and the charts move as people check in.
+  useLive(["attendance"], () => supabase.from("attendance").select("*").gte("date", ymd(new Date(Date.now() - 13 * 864e5))).lte("date", t).then(({ data }) => data && setAtt(data)));
 
   const d = useMemo(() => {
     const list = emps ?? [];
