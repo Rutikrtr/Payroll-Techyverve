@@ -24,6 +24,7 @@ export interface CustomComponent {
   id: string; name: string; kind: "earning" | "deduction";
   calc: "per_employee" | "fixed" | "pct_basic" | "pct_gross" | "monthly"; value: number;
   group?: "fixed" | "variable"; prorate?: boolean;
+  /** Monthly heads only: false hides it from the Monthly inputs page. */ show_monthly?: boolean;
 }
 
 export interface Loan {

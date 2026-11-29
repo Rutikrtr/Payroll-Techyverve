@@ -70,7 +70,7 @@ export function PayHeads({ items, onChange }: { items: CustomComponent[]; onChan
                   </select>
                 </Field>
                 {c.calc === "monthly"
-                  ? <p className="mb-2 text-[12px] text-ink-3">Entered every month on the <b>Monthly inputs</b> page.</p>
+                  ? <label className="mb-2 flex cursor-pointer items-center gap-2 text-[12px] text-ink-2"><input type="checkbox" className="size-4 accent-wine-700" checked={c.show_monthly !== false} onChange={(e) => edit(i, { show_monthly: e.target.checked })} />Show on <b>Monthly inputs</b> page</label>
                   : c.calc === "per_employee"
                   ? <Button type="button" variant="secondary" className="mb-0" icon={<Users className="size-4" />} onClick={() => setAmountsFor(c)}>Amounts</Button>
                   : <Field label={c.calc === "fixed" ? "Amount (₹)" : "Percent"}><input className="input num" type="number" min={0} step="any" value={c.value} onChange={(e) => edit(i, { value: Number(e.target.value) })} /></Field>}

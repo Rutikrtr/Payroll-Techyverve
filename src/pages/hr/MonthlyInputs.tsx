@@ -38,7 +38,7 @@ export default function MonthlyInputs() {
   const [slabsOpen, setSlabsOpen] = useState(false);
 
   const branchName = (id: string | null | undefined) => branches.find((b) => b.id === id)?.name ?? "";
-  const heads = useMemo(() => (settings?.custom_components ?? []).filter((c) => c.calc === "monthly"), [settings]);
+  const heads = useMemo(() => (settings?.custom_components ?? []).filter((c) => c.calc === "monthly" && c.show_monthly !== false), [settings]);
   const slabs = settings?.travel_slabs ?? [];
 
   useEffect(() => { supabase.from("branches").select("id, name").order("name").then(({ data }) => setBranches(data ?? [])); }, []);
