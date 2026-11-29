@@ -79,7 +79,7 @@ export function PayHeads({ items, onChange }: { items: CustomComponent[]; onChan
               <label className="mt-3 flex cursor-pointer items-center gap-2 border-t border-line pt-3 text-[13px] text-ink-2">
                 <input type="checkbox" className="size-4 accent-wine-700" checked={onMonthlyPage(c)} onChange={(e) => edit(i, { show_monthly: e.target.checked })} />
                 Show on <b>Monthly inputs</b> page
-                <span className="text-[12px] text-ink-3">{c.calc === "monthly" ? "· amount entered there each month" : "· an amount entered there replaces the usual amount for that month"}</span>
+                <span className="text-[12px] text-ink-3">{c.calc === "monthly" ? "· amount entered there each month" : c.calc === "per_employee" ? "· a change there stays for the next months too" : "· an amount entered there replaces the usual amount for that month"}</span>
               </label>
               {c.kind === "earning" && (
                 <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-line pt-3 text-[13px]">

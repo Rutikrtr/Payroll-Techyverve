@@ -10,6 +10,8 @@ import { onMonthlyPage, type CustomComponent, type TravelSlab } from "../../lib/
 
 /** How a monthly head is worked out on this page. */
 type Mode = "cash" | "travel" | "amount";
+/** "Amount per employee" heads (e.g. Loan): the amount entered here is the employee's standing amount and repeats every month until changed. */
+const standing = (c: CustomComponent) => c.calc === "per_employee";
 const modeOf = (c: CustomComponent): Mode => (/travel|प्रवास/i.test(c.name) ? "travel" : /cash|कॅश/i.test(c.name) ? "cash" : "amount");
 type Cell = { amount: number; days?: number; rate?: number; km?: number; from?: string; to?: string; manualRate?: boolean };
 type Grid = Record<string, Record<string, Cell>>; // employee id → head id → cell
@@ -55,7 +57,8 @@ export default function MonthlyInputs() {
         supabase.from("payroll_runs").select("status").eq("month", month).maybeSingle(),
         supabase.from("employee_head_amounts").select("employee_id, head_id, amount"),
       ]);
-      setUsualMap(new Map((ha ?? []).map((a) => [`${a.employee_id}:${a.head_id}`, Number(a.amount)])));
+      const um = new Map((ha ?? []).map((a) => [`${a.employee_id}:${a.head_id}`, Number(a.amount)]));
+      setUsualMap(um);
       setLocked(run?.status === "finalized");
       const g: Grid = {};
       for (const e of employees) g[e.id] = {};
@@ -63,6 +66,7 @@ export default function MonthlyInputs() {
       // Pre-fill empty travel/cash cells from the employee's usual figures (amount stays 0 until days are entered).
       for (const e of employees) for (const h of heads) {
         if (g[e.id][h.id]) continue;
+        if (standing(h)) { const v = um.get(`${e.id}:${h.id}`) ?? 0; if (v > 0) g[e.id][h.id] = { amount: v }; continue; }
         const m = modeOf(h);
         if (m === "travel" && e.travel_km) g[e.id][h.id] = { amount: 0, km: Number(e.travel_km), from: e.travel_from ?? "", rate: e.travel_rate ? Number(e.travel_rate) : travelRate(slabs, Number(e.travel_km)), manualRate: !!e.travel_rate, days: 0 };
         if (m === "cash" && e.cash_rate) g[e.id][h.id] = { amount: 0, rate: Number(e.cash_rate), days: 0 };
@@ -104,14 +108,28 @@ export default function MonthlyInputs() {
     if (!grid || !firm) return;
     setBusy(true);
     const up: Record<string, unknown>[] = []; const del: { employee_id: string; head_id: string }[] = [];
+    const keep: Record<string, unknown>[] = []; const clear: { employee_id: string; head_id: string }[] = [];
     for (const [empId, cells] of Object.entries(grid)) for (const h of heads) {
       const c = cells[h.id];
+      if (standing(h)) {
+        // Standing amount: saved on the employee, so it repeats next month too. No month-only row.
+        const v = c && c.amount > 0 ? r2(c.amount) : 0;
+        if (v !== (usualMap.get(`${empId}:${h.id}`) ?? 0)) (v > 0 ? keep.push({ firm_id: firm.id, employee_id: empId, head_id: h.id, amount: v }) : clear.push({ employee_id: empId, head_id: h.id }));
+        del.push({ employee_id: empId, head_id: h.id });
+        continue;
+      }
       if (!c || !(c.amount > 0)) { del.push({ employee_id: empId, head_id: h.id }); continue; }
       const { amount, ...meta } = c;
       up.push({ firm_id: firm.id, employee_id: empId, month, head_id: h.id, amount: r2(amount), meta, updated_at: new Date().toISOString() });
     }
     const { error } = up.length ? await supabase.from("monthly_inputs").upsert(up, { onConflict: "employee_id,month,head_id" }) : { error: null };
     if (error) { setBusy(false); return toast("error", error.message); }
+    if (keep.length) { const { error: e1 } = await supabase.from("employee_head_amounts").upsert(keep, { onConflict: "employee_id,head_id" }); if (e1) { setBusy(false); return toast("error", e1.message); } }
+    for (const h of heads.filter(standing)) {
+      const ids = clear.filter((d) => d.head_id === h.id).map((d) => d.employee_id);
+      if (ids.length) await supabase.from("employee_head_amounts").delete().eq("head_id", h.id).in("employee_id", ids);
+    }
+    if (keep.length || clear.length) setUsualMap((m) => { const n = new Map(m); for (const k of keep) n.set(`${k.employee_id}:${k.head_id}`, Number(k.amount)); for (const c of clear) n.delete(`${c.employee_id}:${c.head_id}`); return n; });
     for (const h of heads) {
       const ids = del.filter((d) => d.head_id === h.id).map((d) => d.employee_id);
       if (ids.length) await supabase.from("monthly_inputs").delete().eq("month", month).eq("head_id", h.id).in("employee_id", ids);
@@ -128,12 +146,12 @@ export default function MonthlyInputs() {
     });
     for (const u of updates) await supabase.from("employees").update(u.p).eq("id", u.id);
     setBusy(false); setSaved(JSON.stringify(grid));
-    toast("ok", `Saved ${up.length} entries for ${monthLabel(month)}. Run payroll to include them.`);
+    toast("ok", `Saved for ${monthLabel(month)}. Run payroll to include them.`);
   }
 
   const usual = (empId: string, h: CustomComponent) => h.calc === "per_employee" ? usualMap.get(`${empId}:${h.id}`) ?? 0 : h.calc === "fixed" ? Number(h.value) || 0 : 0;
   /** What payroll will use: this month's amount if typed, otherwise the usual amount for regular heads. */
-  const effective = (empId: string, h: CustomComponent) => { const v = grid?.[empId]?.[h.id]?.amount ?? 0; return v > 0 ? v : usual(empId, h); };
+  const effective = (empId: string, h: CustomComponent) => { const v = grid?.[empId]?.[h.id]?.amount ?? 0; return v > 0 || standing(h) ? v : usual(empId, h); };
   const total = (h: CustomComponent) => list.reduce((t, e) => t + effective(e.id, h), 0);
   const filled = grid ? list.filter((e) => heads.some((h) => (grid[e.id]?.[h.id]?.amount ?? 0) > 0)).length : 0;
   const num = "input num h-9 px-2 text-right";
@@ -143,7 +161,9 @@ export default function MonthlyInputs() {
   const help = (h: CustomComponent) => modeOf(h) === "travel"
     ? "Amount = KM one way × 2 × days × ₹ per km. “To” is the employee's branch unless you change it. The rate comes from Travel rates unless you type an own rate. KM and rate are remembered for next month."
     : modeOf(h) === "cash" ? "Amount = days × ₹ per day. The rate is remembered for next month."
-    : h.calc === "monthly" ? "Type this month's amount. Leave empty for nothing." : "Type an amount only to change it for this month. Empty = the employee's usual amount.";
+    : h.calc === "monthly" ? "Type this month's amount. Leave empty for nothing."
+    : standing(h) ? "This amount repeats every month until you change it. Changing it here also updates the employee's amount under Settings → Pay heads."
+    : "Type an amount only to change it for this month. Empty = the usual amount for everyone.";
 
   if (settings && !heads.length) {
     return (<>
@@ -230,7 +250,7 @@ export default function MonthlyInputs() {
                       const c = grid[e.id]?.[h.id] ?? { amount: 0 };
                       const m = modeOf(h);
                       const amt = <td key={h.id + "a"} className={`td num text-right font-medium ${m === "amount" ? "border-l border-line" : ""}`}>
-                        {m === "amount" ? <input aria-label={`${h.name} for ${e.full_name}`} disabled={locked} className={`${num} w-36`} type="number" min={0} value={c.amount || ""} placeholder={usual(e.id, h) ? `${money(usual(e.id, h))} usual` : "0"} onChange={(ev) => setCell(e.id, h, { amount: Number(ev.target.value) || 0 })} /> : (c.amount ? money(c.amount) : <span className="text-ink-4">—</span>)}
+                        {m === "amount" ? <input aria-label={`${h.name} for ${e.full_name}`} disabled={locked} className={`${num} w-36`} type="number" min={0} value={c.amount || ""} placeholder={!standing(h) && usual(e.id, h) ? `${money(usual(e.id, h))} usual` : "0"} onChange={(ev) => setCell(e.id, h, { amount: Number(ev.target.value) || 0 })} /> : (c.amount ? money(c.amount) : <span className="text-ink-4">—</span>)}
                       </td>;
                       if (m === "travel") return [
                         <td key={h.id + "f"} className="td border-l border-line"><input aria-label="From" disabled={locked} className="input h-9 w-28" value={c.from ?? ""} placeholder="Village" onChange={(ev) => setCell(e.id, h, { from: ev.target.value })} /></td>,
