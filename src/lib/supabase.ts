@@ -1,8 +1,27 @@
 import { createClient } from "@supabase/supabase-js";
+import { Capacitor } from "@capacitor/core";
+import { Preferences } from "@capacitor/preferences";
+
+/**
+ * In the Android app the login is kept in the phone's own app storage (SharedPreferences), not the web view's.
+ * It survives app updates and web-view cache clearing, so installing a new version never signs anyone out.
+ * Only "Clear data" / uninstall removes it. Older installs that kept it in the web view are moved over once.
+ */
+const nativeStorage = {
+  async getItem(key: string) {
+    const { value } = await Preferences.get({ key });
+    if (value != null) return value;
+    try { const old = localStorage.getItem(key); if (old != null) { await Preferences.set({ key, value: old }); return old; } } catch { /* none */ }
+    return null;
+  },
+  async setItem(key: string, value: string) { await Preferences.set({ key, value }); try { localStorage.setItem(key, value); } catch { /* ignore */ } },
+  async removeItem(key: string) { await Preferences.remove({ key }); try { localStorage.removeItem(key); } catch { /* ignore */ } },
+};
 
 export const supabase = createClient(
   import.meta.env.VITE_SUPABASE_URL,
   import.meta.env.VITE_SUPABASE_ANON_KEY,
+  Capacitor.isNativePlatform() ? { auth: { storage: nativeStorage, persistSession: true, autoRefreshToken: true } } : undefined,
 );
 
 /** Calls an edge function and throws with the server's message on failure. */
