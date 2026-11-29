@@ -49,15 +49,19 @@ export default function Scan() {
     return () => { alive = false; };
   }, [startFix]);
 
-  const submit = useCallback(async (b: string, t: string) => {
+  const submit = useCallback(async (b: string, t: string, fresh = false) => {
     if (sent.current) return; // one scan per visit (also guards React StrictMode double effects)
     sent.current = true;
     lastCode.current = { b, t };
     setState("locating");
     if ((await locationPermission()) === "denied") { setError(locationHelp("denied")); setState("error"); return; }
     let fix;
-    // Reuse the fix started when the scanner opened (fresh for 2 minutes); otherwise get a new one.
-    const job = fixJob.current && Date.now() - fixJob.current.at < 120_000 ? fixJob.current.p : startFix();
+    // Use the reading started when the scanner opened only if it's recent (under 30 s) and this isn't a retry.
+    // A retry always asks the phone again, so walking into range is picked up.
+    const recent = !fresh && fixJob.current && Date.now() - fixJob.current.at < 30_000;
+    if (!recent) setAccuracy(null);
+    const job = recent ? fixJob.current!.p : startFix();
+    fixJob.current = null; // never reuse a reading for a second submission
     try { fix = await job; }
     catch (e) { setError((e as Error).message); setState("error"); return; }
     setState("busy");
@@ -74,8 +78,14 @@ export default function Scan() {
     if (b && t) submit(b, t);
   }, [params, submit]);
 
-  function rescan() { sent.current = false; lastCode.current = null; setError(""); setResult(null); setState("camera"); if (!fixJob.current) startFix().then(() => setLocReady(true)).catch(() => {}); }
-  function retry() { const c = lastCode.current; sent.current = false; setError(""); if (c) submit(c.b, c.t); else rescan(); }
+  /** Scan again: fresh camera and a fresh location (the old reading and accuracy are cleared). */
+  function rescan() {
+    sent.current = false; lastCode.current = null; setError(""); setResult(null);
+    setAccuracy(null); setLocReady(false); fixJob.current = null; setState("camera");
+    startFix().then(() => setLocReady(true)).catch(() => {});
+  }
+  /** Try again with the same QR, always with a new location reading. */
+  function retry() { const c = lastCode.current; sent.current = false; setError(""); setAccuracy(null); fixJob.current = null; if (c) submit(c.b, c.t, true); else rescan(); }
 
   return (
     <PortalLayout subtitle="Scan attendance">
@@ -103,6 +113,7 @@ export default function Scan() {
             <div className="mb-4 flex size-16 items-center justify-center rounded-full bg-rose-50 text-bad"><AlertCircle className="size-8" /></div>
             <h1 className="text-[20px] font-medium">Couldn't record attendance</h1>
             <p role="alert" className="mt-2 text-ink-2">{error}</p>
+            {accuracy != null && <p className="num mt-2 text-[12px] text-ink-3">Last location accuracy: ±{accuracy} m</p>}
             <div className="mt-6 flex w-full gap-2">
               <Button variant="secondary" className="flex-1" icon={<Camera className="size-4" />} onClick={rescan}>Scan again</Button>
               {lastCode.current && <Button className="flex-1" icon={<RotateCcw className="size-4" />} onClick={retry}>Try again</Button>}

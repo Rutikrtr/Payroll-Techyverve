@@ -1,42 +1,48 @@
 /**
  * Reliable phone location for attendance scans.
  *
- * Android often needs 5–30 s for a GPS fix indoors and first reports a rough Wi-Fi/cell position, so a single
- * getCurrentPosition(highAccuracy, maximumAge 0, 20 s) frequently times out. Instead we watch the position,
- * report accuracy as it improves, and settle on:
+ * Android often needs 5–30 s for a GPS fix indoors and first reports a rough Wi-Fi/cell position. We watch the
+ * position (always fresh: maximumAge 0, readings older than the request are ignored), report accuracy as it
+ * improves, and settle on:
  *   - the first fix at or under GOOD_M, or
- *   - after OK_AFTER_MS, the best fix at or under OK_M, or
- *   - after BEST_AFTER_MS, the best fix we have at all;
- * and if GPS yields nothing, a network (low-accuracy) fix as a fallback.
+ *   - after OK_AFTER_MS, the best fix at or under OK_M.
+ * Temporary errors (no fix yet, timeouts) don't stop the search; only a blocked permission does. If by
+ * GIVE_UP_MS we only have a rough reading, we say so instead of sending it (it would be rejected as "too far").
  */
 export interface Fix { lat: number; lng: number; accuracy: number }
 
 const GOOD_M = 30;
-const OK_M = 100;
+export const OK_M = 100;
 const OK_AFTER_MS = 6_000;
-const BEST_AFTER_MS = 15_000;
-const GIVE_UP_MS = 30_000;
+const GIVE_UP_MS = 40_000;
 
+export type LocationKind = "denied" | "unavailable" | "timeout" | "rough" | "unsupported";
 export class LocationError extends Error {
-  constructor(public kind: "denied" | "off" | "timeout" | "unsupported", message: string) { super(message); }
+  constructor(public kind: LocationKind, message: string, public accuracy?: number) { super(message); }
 }
 
 const isAndroid = () => /Android/i.test(navigator.userAgent);
 const isIOS = () => /iPhone|iPad|iPod/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 
 /** Step-by-step help for the employee's phone. */
-export function locationHelp(kind: LocationError["kind"]): string {
+export function locationHelp(kind: LocationKind, accuracy?: number): string {
   if (kind === "unsupported") return "This browser can't share location. Open the app in Chrome (Android) or Safari (iPhone).";
   if (kind === "denied") {
-    if (isAndroid()) return "Location permission is blocked. Open phone Settings → Apps → Techyverve (or Chrome) → Permissions → Location → Allow, then try again.";
-    if (isIOS()) return "Location permission is blocked. Open Settings → Privacy & Security → Location Services → Safari Websites → While Using, then try again.";
-    return "Location permission is blocked. Allow location for this site in your browser settings, then try again.";
+    if (isAndroid()) return "Location is blocked for Payverve. In Chrome: ⋮ → Settings → Site settings → Location → payroll.techyverve.workers.dev → Allow. Also check phone Settings → Apps → Chrome → Permissions → Location → Allow, with \"Use precise location\" on. Then tap Try again.";
+    if (isIOS()) return "Location is blocked. Open Settings → Privacy & Security → Location Services → Safari Websites → While Using, and turn on Precise Location. Then tap Try again.";
+    return "Location is blocked for this site. Allow location in your browser settings, then tap Try again.";
   }
-  if (kind === "off") {
-    if (isAndroid()) return "Your phone's location is off. Swipe down from the top, turn on Location, then try again. For better accuracy also turn on Settings → Location → Google Location Accuracy.";
-    return "Your phone's location is off. Turn on Location Services, then try again.";
+  if (kind === "rough") {
+    const a = accuracy ? ` (±${accuracy} m)` : "";
+    if (isAndroid()) return `Your location is too rough to confirm you're at the branch${a}. Turn on phone Settings → Location → "Use precise location" for Chrome, and Location services → Google Location Accuracy. Stand near the QR or a window and tap Try again.`;
+    if (isIOS()) return `Your location is too rough to confirm you're at the branch${a}. Turn on Settings → Privacy & Security → Location Services → Safari Websites → Precise Location. Stand near the QR or a window and tap Try again.`;
+    return `Your location is too rough to confirm you're at the branch${a}. Move near a window and tap Try again.`;
   }
-  return "Couldn't get your location in time. Make sure Location is on, move near a window or outdoors, and try again.";
+  if (kind === "unavailable") {
+    if (isAndroid()) return "The phone couldn't find your location. Check that Location is on (swipe down from the top), and turn on Settings → Location → Location services → Google Location Accuracy. Then tap Try again.";
+    return "The phone couldn't find your location. Check that Location Services is on, then tap Try again.";
+  }
+  return "Couldn't get your location in time. Make sure Location is on, stand near the QR or a window, and tap Try again.";
 }
 
 /** Current permission state if the browser can tell us ("granted" | "prompt" | "denied"), else null. */
@@ -45,6 +51,7 @@ export async function locationPermission(): Promise<PermissionState | null> {
   catch { return null; }
 }
 
+/** A fresh location. Every call starts a new search; nothing is reused from an earlier attempt. */
 export function getFix(onProgress?: (accuracy: number) => void): Promise<Fix> {
   return new Promise((resolve, reject) => {
     if (!("geolocation" in navigator)) return reject(new LocationError("unsupported", locationHelp("unsupported")));
@@ -53,7 +60,6 @@ export function getFix(onProgress?: (accuracy: number) => void): Promise<Fix> {
     let best: GeolocationPosition | null = null;
     let lastError: GeolocationPositionError | null = null;
     let done = false;
-    let fallbackStarted = false;
 
     const finish = (pos: GeolocationPosition | null, err?: LocationError) => {
       if (done) return;
@@ -65,6 +71,7 @@ export function getFix(onProgress?: (accuracy: number) => void): Promise<Fix> {
     };
 
     const consider = (pos: GeolocationPosition) => {
+      if (pos.timestamp && pos.timestamp < startedAt - 2_000) return; // a cached reading from before this attempt
       if (!best || pos.coords.accuracy < best.coords.accuracy) best = pos;
       onProgress?.(Math.round(best.coords.accuracy));
       if (best.coords.accuracy <= GOOD_M) finish(best);
@@ -72,27 +79,22 @@ export function getFix(onProgress?: (accuracy: number) => void): Promise<Fix> {
 
     const fail = (e: GeolocationPositionError) => {
       lastError = e;
-      if (e.code === e.PERMISSION_DENIED) return finish(null, new LocationError("denied", locationHelp("denied")));
-      if (e.code === e.POSITION_UNAVAILABLE && !best) {
-        // Location services off (or no GPS): try the network position once, then stop instead of waiting 30 s.
-        if (!fallbackStarted) { fallbackStarted = true; startFallback(); }
-        else finish(null, new LocationError("off", locationHelp("off")));
-      }
+      // Only a blocked permission is final. "No fix yet" and timeouts are normal while GPS warms up.
+      if (e.code === e.PERMISSION_DENIED) finish(null, new LocationError("denied", locationHelp("denied")));
     };
-    const startFallback = () =>
-      navigator.geolocation.getCurrentPosition(consider, fail, { enableHighAccuracy: false, maximumAge: 60_000, timeout: 15_000 });
 
     const watchId = navigator.geolocation.watchPosition(consider, fail, { enableHighAccuracy: true, maximumAge: 0, timeout: GIVE_UP_MS });
+    // A quick Wi-Fi/cell reading in parallel: it only counts if it's accurate enough.
+    navigator.geolocation.getCurrentPosition(consider, fail, { enableHighAccuracy: false, maximumAge: 0, timeout: 15_000 });
 
     const tick = setInterval(() => {
       const elapsed = Date.now() - startedAt;
       if (best && elapsed >= OK_AFTER_MS && best.coords.accuracy <= OK_M) return finish(best);
-      if (best && elapsed >= BEST_AFTER_MS) return finish(best);
-      // No GPS fix yet: ask for a quick network (Wi-Fi / cell) position as a fallback.
-      if (!best && !fallbackStarted && elapsed >= 8_000) { fallbackStarted = true; startFallback(); }
       if (elapsed >= GIVE_UP_MS) {
-        const off = (lastError as GeolocationPositionError | null)?.code === 2; // POSITION_UNAVAILABLE: location services off
-        finish(best, best ? undefined : new LocationError(off ? "off" : "timeout", locationHelp(off ? "off" : "timeout")));
+        const b = best as GeolocationPosition | null;
+        if (b) return finish(null, new LocationError("rough", locationHelp("rough", Math.round(b.coords.accuracy)), Math.round(b.coords.accuracy)));
+        const unavailable = (lastError as GeolocationPositionError | null)?.code === 2;
+        finish(null, new LocationError(unavailable ? "unavailable" : "timeout", locationHelp(unavailable ? "unavailable" : "timeout")));
       }
     }, 500);
   });

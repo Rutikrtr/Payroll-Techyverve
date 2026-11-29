@@ -22,21 +22,28 @@ export default function BranchLocation({ branch, onClose, onSaved }: { branch: B
   const [radius, setRadius] = useState(200);
   const [locating, setLocating] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [pinAcc, setPinAcc] = useState<number | null>(null); // accuracy of a phone reading used for the pin
+  const [confirmed, setConfirmed] = useState(false);
+  const [live, setLive] = useState<number | null>(null);
 
   useEffect(() => {
     if (!branch) return;
     setCoords(branch.lat != null ? `${branch.lat}, ${branch.lng}` : "");
     setRadius(branch.radius_m);
+    setPinAcc(null); setConfirmed(false); setLive(null);
   }, [branch]);
 
   const parsed = parseCoords(coords);
+  const needsConfirm = pinAcc != null && pinAcc > 30;
+  // Small map preview of the pin (OpenStreetMap, no key needed).
+  const box = parsed ? (() => { const d = Math.max(radius, 150) / 111_000 * 1.6; return `${parsed[1] - d},${parsed[0] - d},${parsed[1] + d},${parsed[0] + d}`; })() : "";
 
   async function useMine() {
     setLocating(true);
     try {
-      const fix = await getFix();
+      const fix = await getFix(setLive);
       setCoords(`${fix.lat.toFixed(6)}, ${fix.lng.toFixed(6)}`);
-      if (fix.accuracy > 100) toast("error", `Location is only accurate to ±${fix.accuracy} m. For best results do this on a phone at the branch.`);
+      setPinAcc(fix.accuracy); setConfirmed(false);
     } catch (e) { toast("error", `${(e as Error).message} Or paste coordinates from Google Maps.`); }
     setLocating(false);
   }
@@ -44,6 +51,7 @@ export default function BranchLocation({ branch, onClose, onSaved }: { branch: B
   async function save(e: FormEvent) {
     e.preventDefault();
     if (!parsed) return toast("error", "Enter coordinates like 18.5523, 73.8059");
+    if (needsConfirm && !confirmed) return toast("error", "Check the pin on the map and confirm it's the QR scan spot.");
     setBusy(true);
     const { error } = await supabase.from("branches").update({ lat: parsed[0], lng: parsed[1], radius_m: radius }).eq("id", branch!.id);
     setBusy(false);
@@ -74,8 +82,14 @@ export default function BranchLocation({ branch, onClose, onSaved }: { branch: B
         <p className="text-center text-[12px] text-ink-3">Best done on a phone while standing at the branch. Or paste coordinates below.</p>
         <Field label="Coordinates (latitude, longitude)" hint="In Google Maps, long-press the branch and copy the numbers shown."
           error={coords && !parsed ? "Use the format 18.5523, 73.8059" : undefined}>
-          <input className="input num" value={coords} onChange={(e) => setCoords(e.target.value)} placeholder="18.5523, 73.8059" inputMode="decimal" />
+          <input className="input num" value={coords} onChange={(e) => { setCoords(e.target.value); setPinAcc(null); }} placeholder="18.5523, 73.8059" inputMode="decimal" />
         </Field>
+        {locating && <p className="num text-center text-[12px] text-ink-3">{live == null ? "Waiting for GPS…" : `Accuracy ±${live} m, improving…`}</p>}
+        {pinAcc != null && <p className={`num rounded-lg px-3 py-2 text-[13px] ${needsConfirm ? "bg-amber-50 text-amber-800 ring-1 ring-amber-200" : "bg-emerald-50 text-emerald-800"}`}>
+          Phone reading accurate to ±{pinAcc} m.{needsConfirm ? " That's rough: check the pin below is exactly where the QR is scanned, or stand at the QR spot and try again." : ""}</p>}
+        {parsed && <iframe title="Pin preview" className="h-48 w-full rounded-xl ring-1 ring-line" loading="lazy"
+          src={`https://www.openstreetmap.org/export/embed.html?bbox=${box}&layer=mapnik&marker=${parsed[0]},${parsed[1]}`} />}
+        {parsed && needsConfirm && <label className="flex cursor-pointer items-start gap-2 text-[13px] text-ink-2"><input type="checkbox" className="mt-0.5 size-4 accent-wine-700" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />I checked the pin. It's at the spot where employees scan the QR.</label>}
         {parsed && <a href={mapsUrl(parsed[0], parsed[1])} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[13px] font-medium text-wine-700 hover:underline">Check on Google Maps <ExternalLink className="size-3.5" /></a>}
         <Field label="Allowed radius">
           <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Allowed radius">
