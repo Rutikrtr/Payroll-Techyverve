@@ -4,6 +4,8 @@ import { Capacitor } from "@capacitor/core";
 import { Geolocation } from "@capacitor/geolocation";
 import { Camera, MapPin } from "lucide-react";
 import { installNative } from "../lib/native";
+import { warmLocation } from "../lib/location";
+import { App } from "@capacitor/app";
 import { Button } from "./ui";
 
 const KEY = "payverve-permissions-asked";
@@ -20,6 +22,9 @@ export default function NativeShell() {
     if (!native || wired.current) return;
     wired.current = true;
     installNative((p) => navigate(p));
+    // Find the location in the background whenever the app opens, so the scan is instant.
+    warmLocation();
+    App.addListener("resume", () => warmLocation());
   }, [native, navigate]);
 
   if (!ask) return null;
@@ -31,7 +36,7 @@ export default function NativeShell() {
     // Camera: opening it once makes Android ask; we stop it straight away.
     try { const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } }); s.getTracks().forEach((t) => t.stop()); } catch { /* declined */ }
     try { localStorage.setItem(KEY, "1"); } catch { /* ignore */ }
-    setBusy(false); setAsk(false);
+    setBusy(false); setAsk(false); warmLocation();
   }
 
   return (

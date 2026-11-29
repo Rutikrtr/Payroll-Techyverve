@@ -33,8 +33,8 @@ export default function Scan() {
   const [accuracy, setAccuracy] = useState<number | null>(null);
   // Start GPS the moment the scanner opens, so the fix is usually ready by the time the QR is read.
   const fixJob = useRef<{ at: number; p: Promise<Fix> } | null>(null);
-  const startFix = useCallback(() => {
-    const job = { at: Date.now(), p: getFix(setAccuracy) };
+  const startFix = useCallback((fresh = false) => {
+    const job = { at: Date.now(), p: getFix(setAccuracy, { fresh }) };
     job.p.catch(() => { if (fixJob.current === job) fixJob.current = null; }); // a failed attempt is retried on scan
     fixJob.current = job;
     return job.p;
@@ -60,7 +60,7 @@ export default function Scan() {
     // A retry always asks the phone again, so walking into range is picked up.
     const recent = !fresh && fixJob.current && Date.now() - fixJob.current.at < 30_000;
     if (!recent) setAccuracy(null);
-    const job = recent ? fixJob.current!.p : startFix();
+    const job = recent ? fixJob.current!.p : startFix(fresh);
     fixJob.current = null; // never reuse a reading for a second submission
     try { fix = await job; }
     catch (e) { setError((e as Error).message); setState("error"); return; }
@@ -82,7 +82,7 @@ export default function Scan() {
   function rescan() {
     sent.current = false; lastCode.current = null; setError(""); setResult(null);
     setAccuracy(null); setLocReady(false); fixJob.current = null; setState("camera");
-    startFix().then(() => setLocReady(true)).catch(() => {});
+    startFix(true).then(() => setLocReady(true)).catch(() => {});
   }
   /** Try again with the same QR, always with a new location reading. */
   function retry() { const c = lastCode.current; sent.current = false; setError(""); setAccuracy(null); fixJob.current = null; if (c) submit(c.b, c.t, true); else rescan(); }
@@ -92,7 +92,7 @@ export default function Scan() {
       <div className="mx-auto max-w-md">
         <Link to="/me" className="mb-4 hidden items-center sm:inline-flex gap-1.5 text-[13px] text-ink-3 hover:text-ink"><ArrowLeft className="size-4" />Back</Link>
         {state === "camera" && <Camera_ loc={locReady ? "ready" : accuracy != null ? `±${accuracy} m` : "finding"} onCode={(c) => { const p = parseQr(c); if (p) submit(p.b, p.t); else { setError("That isn't an attendance QR code."); setState("error"); } }} />}
-        {state === "locating" && <div className="card flex flex-col items-center p-10 text-center text-ink-3"><MapPin className="mb-3 size-8 animate-pulse text-wine-600" />Getting your location…<span className="num mt-1 text-[13px] font-medium text-ink-2">{accuracy == null ? "Waiting for GPS" : `Accuracy ±${accuracy} m${accuracy > 30 ? ", improving…" : ""}`}</span><span className="mt-2 text-[12px]">Allow location if your phone asks. Near a window or outdoors is faster.</span></div>}
+        {state === "locating" && <div className="card flex flex-col items-center p-10 text-center text-ink-3"><MapPin className="mb-3 size-8 animate-pulse text-wine-600" />Getting your location…<span className="num mt-1 text-[13px] font-medium text-ink-2">{accuracy == null ? "Waiting for GPS" : `Accuracy ±${accuracy} m${accuracy > 30 ? ", improving…" : ""}`}</span><span className="mt-2 text-[12px]">Usually takes 1–3 seconds.</span></div>}
         {state === "busy" && <div className="card flex flex-col items-center p-10 text-ink-3"><Loader2 className="mb-3 size-8 animate-spin" />Recording your attendance…</div>}
         {state === "done" && result && (
           <div className="card animate-pop flex flex-col items-center p-8 text-center">

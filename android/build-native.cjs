@@ -16,6 +16,8 @@ const password = fs.readFileSync(path.join(SIGNING, "KEYSTORE-PASSWORD.txt"), "u
 const env = { ...process.env, JAVA_HOME, ANDROID_HOME, ANDROID_SDK_ROOT: ANDROID_HOME, PATH: `${path.join(JAVA_HOME, "bin")};${process.env.PATH}` };
 const run = (cmd, args, cwd) => execFileSync("cmd.exe", ["/c", cmd, ...args], { cwd, env, stdio: "inherit" });
 
+// The website's download folder (holds the APK itself) must not be packed into the app.
+fs.rmSync(path.join(PROJECT, "app", "src", "main", "assets", "public", "downloads"), { recursive: true, force: true });
 fs.writeFileSync(path.join(PROJECT, "local.properties"), "sdk.dir=" + ANDROID_HOME.split(path.sep).join("/") + "\n");
 run(path.join(PROJECT, "gradlew.bat"), ["assembleRelease", "bundleRelease", "--no-daemon", "-q"], PROJECT);
 

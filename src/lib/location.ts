@@ -17,10 +17,22 @@ export interface Fix { lat: number; lng: number; accuracy: number }
 /** Running inside the installed Payverve Android app (native GPS available). */
 export const inNativeApp = () => Capacitor.isNativePlatform();
 
-const GOOD_M = 30;
+// Fast but safe: the server allows the branch radius plus up to 100 m of accuracy, so a ±50 m reading is
+// used at once, and up to ±100 m after 2 s. A good reading from the last 45 s is reused (warm-up on app open).
+const GOOD_M = 50;
 export const OK_M = 100;
-const OK_AFTER_MS = 6_000;
-const GIVE_UP_MS = 40_000;
+const OK_AFTER_MS = 2_000;
+const GIVE_UP_MS = 20_000;
+const RECENT_MS = 30_000; // accept phone readings up to this old (the phone's own recent fix is instant)
+const CACHE_MS = 45_000;
+let lastGood: { fix: Fix; at: number } | null = null;
+const remember = (f: Fix) => { if (f.accuracy <= OK_M) lastGood = { fix: f, at: Date.now() }; return f; };
+
+/** Start finding the location in the background (app open, home screen) so a scan is instant. */
+export function warmLocation() {
+  if (lastGood && Date.now() - lastGood.at < CACHE_MS / 2) return;
+  locationPermission().then((p) => { if (p === "granted") getFix(undefined, { fresh: true }).catch(() => {}); });
+}
 
 export type LocationKind = "denied" | "unavailable" | "timeout" | "rough" | "unsupported";
 export class LocationError extends Error {
@@ -70,8 +82,13 @@ export async function locationPermission(): Promise<PermissionState | null> {
 }
 
 /** A fresh location. Every call starts a new search; nothing is reused from an earlier attempt. */
-export function getFix(onProgress?: (accuracy: number) => void): Promise<Fix> {
-  if (inNativeApp()) return nativeFix(onProgress);
+export function getFix(onProgress?: (accuracy: number) => void, opts: { fresh?: boolean } = {}): Promise<Fix> {
+  if (!opts.fresh && lastGood && Date.now() - lastGood.at < CACHE_MS) { onProgress?.(lastGood.fix.accuracy); return Promise.resolve(lastGood.fix); }
+  if (inNativeApp()) return nativeFix(onProgress).then(remember);
+  return webFix(onProgress).then(remember);
+}
+
+function webFix(onProgress?: (accuracy: number) => void): Promise<Fix> {
   return new Promise((resolve, reject) => {
     if (!("geolocation" in navigator)) return reject(new LocationError("unsupported", locationHelp("unsupported")));
 
@@ -90,7 +107,7 @@ export function getFix(onProgress?: (accuracy: number) => void): Promise<Fix> {
     };
 
     const consider = (pos: GeolocationPosition) => {
-      if (pos.timestamp && pos.timestamp < startedAt - 2_000) return; // a cached reading from before this attempt
+      if (pos.timestamp && pos.timestamp < startedAt - RECENT_MS) return; // too old to trust
       if (!best || pos.coords.accuracy < best.coords.accuracy) best = pos;
       onProgress?.(Math.round(best.coords.accuracy));
       if (best.coords.accuracy <= GOOD_M) finish(best);
@@ -102,9 +119,9 @@ export function getFix(onProgress?: (accuracy: number) => void): Promise<Fix> {
       if (e.code === e.PERMISSION_DENIED) finish(null, new LocationError("denied", locationHelp("denied")));
     };
 
-    const watchId = navigator.geolocation.watchPosition(consider, fail, { enableHighAccuracy: true, maximumAge: 0, timeout: GIVE_UP_MS });
+    const watchId = navigator.geolocation.watchPosition(consider, fail, { enableHighAccuracy: true, maximumAge: RECENT_MS, timeout: GIVE_UP_MS });
     // A quick Wi-Fi/cell reading in parallel: it only counts if it's accurate enough.
-    navigator.geolocation.getCurrentPosition(consider, fail, { enableHighAccuracy: false, maximumAge: 0, timeout: 15_000 });
+    navigator.geolocation.getCurrentPosition(consider, fail, { enableHighAccuracy: false, maximumAge: RECENT_MS, timeout: 8_000 });
 
     const tick = setInterval(() => {
       const elapsed = Date.now() - startedAt;
@@ -143,9 +160,18 @@ async function nativeFix(onProgress?: (accuracy: number) => void): Promise<Fix> 
       if (watchId) Geolocation.clearWatch({ id: watchId }).catch(() => {});
       if (fix) resolve(fix); else reject(err ?? new LocationError("timeout", locationHelp("timeout")));
     };
-    Geolocation.watchPosition({ enableHighAccuracy: true, maximumAge: 0, timeout: GIVE_UP_MS }, (pos, err) => {
+    // Quick reading first (Wi-Fi / cell / the phone's recent fix): usually under a second indoors.
+    const take = (pos: { coords: { latitude: number; longitude: number; accuracy: number }; timestamp: number }) => {
+      if (done || (pos.timestamp && pos.timestamp < startedAt - RECENT_MS)) return;
+      const f = { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: Math.round(pos.coords.accuracy) };
+      if (!best || f.accuracy < best.accuracy) best = f;
+      onProgress?.(best.accuracy);
+      if (best.accuracy <= GOOD_M) finish(best);
+    };
+    Geolocation.getCurrentPosition({ enableHighAccuracy: false, maximumAge: RECENT_MS, timeout: 8_000 }).then(take).catch(() => {});
+    Geolocation.watchPosition({ enableHighAccuracy: true, maximumAge: RECENT_MS, timeout: GIVE_UP_MS }, (pos, err) => {
       if (err || !pos) { lastErr = String(err?.message ?? ""); if (/denied|permission/i.test(lastErr)) finish(null, new LocationError("denied", locationHelp("denied"))); return; }
-      if (pos.timestamp && pos.timestamp < startedAt - 2_000) return;
+      if (pos.timestamp && pos.timestamp < startedAt - RECENT_MS) return;
       const f = { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: Math.round(pos.coords.accuracy) };
       if (!best || f.accuracy < best.accuracy) best = f;
       onProgress?.(best.accuracy);

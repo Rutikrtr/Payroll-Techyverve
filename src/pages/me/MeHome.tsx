@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { warmLocation } from "../../lib/location";
 import { useSearchParams } from "react-router-dom";
 import { ChevronLeft, ChevronRight, FileText, LogIn, LogOut, Minus, Plus, Printer } from "lucide-react";
 import { supabase } from "../../lib/supabase";
@@ -27,6 +28,8 @@ const t12 = (t: string | null) => {
 };
 
 export default function MeHome() {
+  // Get the location ready in the background so "Scan" is instant.
+  useEffect(() => { warmLocation(); }, []);
   const { profile, firm } = useAuth();
   const requestsOn = hasFeature(firm, "leave") || hasFeature(firm, "reimbursements");
   // Tab lives in the URL so the bottom tab bar (phones) and the top tabs (desktop) stay in sync.
