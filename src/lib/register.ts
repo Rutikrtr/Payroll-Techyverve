@@ -1,3 +1,4 @@
+import { saveFile } from "./saveFile";
 import type { CustomComponent, Firm, Line, Payslip } from "./types";
 import { monthLabel } from "./format";
 
@@ -192,9 +193,5 @@ export async function registerXlsxBytes(reg: Register) {
 
 export async function downloadRegisterXlsx(reg: Register, fileName: string) {
   const buf = await (await buildRegisterWorkbook(reg)).xlsx.writeBuffer();
-  const url = URL.createObjectURL(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
-  const a = document.createElement("a");
-  a.href = url; a.download = fileName; a.style.display = "none";
-  document.body.appendChild(a); a.click(); a.remove(); // attached: some app windows ignore the name otherwise
-  setTimeout(() => URL.revokeObjectURL(url), 2000);
+  await saveFile(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), fileName);
 }

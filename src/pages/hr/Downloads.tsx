@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight, Download, Eye, FileSpreadsheet, FileText, Landmark, Printer, ReceiptIndianRupee, ScrollText, ShieldCheck, Table2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, Eye, FileSpreadsheet, FileText, FolderOpen, Landmark, Printer, ReceiptIndianRupee, ScrollText, ShieldCheck, Table2 } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import { useAuth } from "../../lib/auth";
 import { useSettings } from "../../lib/hooks";
@@ -8,6 +8,7 @@ import { Badge, Button, IconButton, Modal, PageHeader, Skeleton, useToast } from
 import { firstOfMonth, money, monthLabel, parseYmd, ymd } from "../../lib/format";
 import { buildRegister, downloadRegisterXlsx } from "../../lib/register";
 import { buildEcr, buildSheet, currentFy, esiOf, tdsOf, downloadBankFile, downloadBlob, downloadEsi, downloadTdsRegister, fyLabel, fyMonths } from "../../lib/exports";
+import { chooseFolder, clearFolder, folderName, folderSupported } from "../../lib/saveFile";
 import { isStaleChunkError, reloadForNewVersion } from "../../lib/staleChunk";
 import { onMonthlyPage, type Payslip, type PayrollRun, type SlipTemplate } from "../../lib/types";
 
@@ -25,6 +26,15 @@ export default function Downloads() {
   const [branchOf, setBranchOf] = useState<Map<string, string>>(new Map());
   const [branch, setBranch] = useState("");
   const [tpl, setTpl] = useState<SlipTemplate | "">("");
+  const [folder, setFolder] = useState<string | null>(null);
+  useEffect(() => {
+    folderName().then(setFolder);
+    const saved = (e: Event) => { const d = (e as CustomEvent<{ folder: string; name: string }>).detail; toast("ok", `Saved ${d.name} in the "${d.folder}" folder`); };
+    window.addEventListener("payverve-saved", saved);
+    return () => window.removeEventListener("payverve-saved", saved);
+  }, [toast]);
+  async function pickFolder() { const n = await chooseFolder(); if (n) { setFolder(n); toast("ok", `Files will be saved in "${n}"`); } }
+  async function resetFolder() { await clearFolder(); setFolder(null); toast("ok", "Files will go to the browser's Downloads folder"); }
   const [fy, setFy] = useState(currentFy());
   const [busy, setBusy] = useState("");
   const [miHead, setMiHead] = useState("");
@@ -179,6 +189,20 @@ export default function Downloads() {
           )}
           {run !== undefined && <Badge dot tone={!run ? "neutral" : run.status === "finalized" ? "ok" : "warn"}>{!run ? "No payroll yet" : run.status === "finalized" ? `Finalized · ${picked.length} employees` : `Draft · ${picked.length} employees`}</Badge>}
         </>} />
+
+      <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl bg-[rgb(var(--surface))] px-4 py-3 ring-1 ring-line">
+        <FolderOpen className="size-5 shrink-0 text-wine-700" aria-hidden />
+        <div className="min-w-0 flex-1 text-[13px]">
+          <div className="font-medium">Save Excel files to: {folder ? <span className="text-wine-700">{folder}</span> : "Browser's Downloads folder"}</div>
+          <div className="text-ink-3">{folderSupported
+            ? (folder ? "Every Excel and text file goes straight into this folder. Your computer may ask once to allow it." : "Pick a folder once and every Excel and text file is saved there automatically.")
+            : "This browser always saves to its Downloads folder. Use Chrome or Edge on a computer to pick a folder."} PDFs ask where to save in the print window.</div>
+        </div>
+        {folderSupported && <div className="flex gap-2">
+          <Button size="sm" variant="secondary" onClick={pickFolder}>{folder ? "Change folder" : "Choose folder"}</Button>
+          {folder && <Button size="sm" variant="ghost" onClick={resetFolder}>Use Downloads</Button>}
+        </div>}
+      </div>
 
       {run === undefined ? <Skeleton className="h-72" /> : (
         <div className="grid gap-4 lg:grid-cols-2">

@@ -1,3 +1,4 @@
+import { saveFile } from "./saveFile";
 /**
  * Government and bank files built from payslips: EPFO ECR text file, ESIC monthly sheet, bank salary-transfer
  * sheet and the yearly TDS register. Everything is computed from the payslip snapshots, so it always matches
@@ -16,11 +17,7 @@ export const ptOf = (s: Slip) => find(s.snapshot.deductions, "pt", /professional
 export const wagesOf = (s: Slip) => s.snapshot.earnings.filter((l) => l.key !== "reimb").reduce((t, l) => t + l.amount, 0);
 
 export function downloadBlob(data: BlobPart, type: string, fileName: string) {
-  const url = URL.createObjectURL(new Blob([data], { type }));
-  const a = document.createElement("a");
-  a.href = url; a.download = fileName; a.style.display = "none";
-  document.body.appendChild(a); a.click(); a.remove(); // attached: some app windows ignore the name otherwise
-  setTimeout(() => URL.revokeObjectURL(url), 2000);
+  return saveFile(new Blob([data], { type }), fileName); // chosen folder (Downloads page) or the browser's Downloads
 }
 
 /** EPFO ECR 2.0 text file (one member per line, fields separated by #~#). Only members with a 12-digit UAN. */
