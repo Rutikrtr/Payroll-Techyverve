@@ -61,7 +61,7 @@ export default function Settings() {
         actions={tab !== "holidays" && tab !== "loans" && <Button icon={<Save className="size-4" />} loading={busy} disabled={!dirty} onClick={save}>{dirty ? "Save changes" : "Saved"}</Button>} />
       <Tabs value={tab} onChange={(t) => setParams({ tab: t })} items={[
         { value: "attendance", label: "Attendance rules" }, { value: "deductions", label: "Salary & deductions" },
-        { value: "components", label: "Pay heads" }, { value: "loans", label: "Loans & advances" }, { value: "payslip", label: "Payslip format" }, { value: "holidays", label: "Holidays" },
+        { value: "components", label: "Pay heads" }, { value: "loans", label: "Loans & advances" }, { value: "payslip", label: "Logo & payslip" }, { value: "holidays", label: "Holidays" },
       ]} />
 
       <div className="mt-5 space-y-4">
@@ -166,7 +166,7 @@ function PayslipSettings({ s, up }: { s: FirmSettings; up: (p: Partial<FirmSetti
             ))}
           </div>
         </Card>
-        <Card title="Company logo"><LogoUpload onChange={(l) => l && up({ slip_show_logo: true })} /></Card>
+        <Card title="Company logo · all PDFs"><LogoUpload onChange={(l) => l && up({ slip_show_logo: true })} /></Card>
         <Card title="Name on payslip">
           <Field label="Firm name printed on payslips" hint={`Any language, e.g. Marathi. Leave empty to use “${firm?.legal_name || firm?.name || "the firm name"}”. Only payslips change; the app and register keep the usual name.`}>
             <input className="input" maxLength={150} lang="mr" value={s.slip_firm_name ?? ""} placeholder={firm?.legal_name || firm?.name || ""}
@@ -182,7 +182,7 @@ function PayslipSettings({ s, up }: { s: FirmSettings; up: (p: Partial<FirmSetti
         </Card>
         <Card title="Show on payslip">
           <div className="divide-y divide-line -mt-3">
-            <Switch label="Company logo" checked={s.slip_show_logo} onChange={(v) => up({ slip_show_logo: v })} />
+            <Switch label="Show logo on PDFs" checked={s.slip_show_logo} onChange={(v) => up({ slip_show_logo: v })} />
             <Switch label="Bank details" checked={s.slip_show_bank} onChange={(v) => up({ slip_show_bank: v })} />
             <Switch label="Attendance summary" checked={s.slip_show_attendance} onChange={(v) => up({ slip_show_attendance: v })} />
             <Switch label="Net pay in words" checked={s.slip_amount_in_words} onChange={(v) => up({ slip_amount_in_words: v })} />

@@ -4,7 +4,7 @@ import { supabase } from "../lib/supabase";
 import { useAuth } from "../lib/auth";
 import { Button, useToast } from "./ui";
 
-const MAX_SIDE = 320; // px: plenty for a payslip header and the sidebar, and keeps the image small
+const MAX_SIDE = 900; // px: sharp enough for a wide letterhead banner on A4, still small
 const MAX_LEN = 200_000; // matches the database check
 
 /** Shrink any picked image to a small WebP/PNG data URL (transparent background is kept). */
@@ -14,7 +14,7 @@ async function shrink(file: File): Promise<string> {
     const img = new Image();
     img.src = url;
     await img.decode();
-    const scale = Math.min(1, MAX_SIDE / Math.max(img.naturalWidth, img.naturalHeight));
+    const scale = Math.min(1, MAX_SIDE / img.naturalWidth, 300 / img.naturalHeight);
     const c = document.createElement("canvas");
     c.width = Math.max(1, Math.round(img.naturalWidth * scale));
     c.height = Math.max(1, Math.round(img.naturalHeight * scale));
@@ -60,7 +60,7 @@ export default function LogoUpload({ onChange }: { onChange?: (logo: string | nu
           <Button size="sm" icon={<ImagePlus className="size-4" />} loading={busy} onClick={() => input.current?.click()}>{firm?.logo_url ? "Change logo" : "Upload logo"}</Button>
           {firm?.logo_url && <Button size="sm" variant="secondary" icon={<Trash2 className="size-4" />} disabled={busy} onClick={() => save(null)}>Remove</Button>}
         </div>
-        <p className="text-[12px] text-ink-3">PNG, JPG or WebP. Shown on payslips and in the app. A square logo on a transparent background looks best.</p>
+        <p className="text-[12px] text-ink-3">PNG, JPG or WebP. Shown on payslips, salary sheet and Form 16 PDFs. A square logo sits beside your name; a wide letterhead banner (with your name in it) replaces the name line.</p>
       </div>
       <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" className="hidden"
         onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }} />

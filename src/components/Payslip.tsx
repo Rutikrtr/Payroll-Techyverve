@@ -1,3 +1,4 @@
+import { Banner, useWideLogo } from "./Letterhead";
 import type { Firm, FirmSettings, Line, SlipSnapshot } from "../lib/types";
 import { amountInWords, dateLabel, money2, monthLabel } from "../lib/format";
 
@@ -44,12 +45,13 @@ function attPairs(s: SlipSnapshot): [string, string][] {
 /* ─────────────── Classic: bordered, formal, two-column table ─────────────── */
 function Classic({ firm, opts, month, slip }: Props) {
   const a = opts.slip_accent;
+  const wide = useWideLogo(opts.slip_show_logo ? firm.logo_url : null);
   return (
     <div className="bg-white text-[12px] text-ink" style={{ border: `1px solid #d6d9e2` }}>
       <div className="flex items-center gap-4 px-6 py-5" style={{ borderBottom: `3px solid ${a}` }}>
-        {opts.slip_show_logo && <FirmMark firm={firm} accent={a} />}
+        {opts.slip_show_logo && !wide && <FirmMark firm={firm} accent={a} />}
         <div className="flex-1">
-          <div className="font-display text-[18px] font-semibold">{opts.slip_firm_name?.trim() || firm.legal_name || firm.name}</div>
+          {wide ? <Banner src={firm.logo_url!} /> : <div className="font-display text-[18px] font-semibold">{opts.slip_firm_name?.trim() || firm.legal_name || firm.name}</div>}
           <div className="text-ink-3">{address(firm)}</div>
         </div>
         <div className="text-right">
@@ -98,12 +100,13 @@ function Classic({ firm, opts, month, slip }: Props) {
 /* ─────────────── Modern: bold header band, cards, big net pay ─────────────── */
 function Modern({ firm, opts, month, slip }: Props) {
   const a = opts.slip_accent;
+  const wide = useWideLogo(opts.slip_show_logo ? firm.logo_url : null);
   return (
     <div className="overflow-hidden rounded-xl bg-white text-[12px] text-ink" style={{ boxShadow: "0 0 0 1px #e6e8ef" }}>
       <div className="flex items-start justify-between gap-4 px-7 py-6 text-white" style={{ background: `linear-gradient(135deg, ${a}, #14060c)` }}>
         <div className="flex items-center gap-3">
-          {opts.slip_show_logo && <div className="rounded-lg bg-white/15 p-1"><FirmMark firm={firm} accent="transparent" size={40} /></div>}
-          <div><div className="font-display text-[18px] font-semibold">{opts.slip_firm_name?.trim() || firm.legal_name || firm.name}</div><div className="text-white/70">{address(firm)}</div></div>
+          {opts.slip_show_logo && !wide && <div className="rounded-lg bg-white/15 p-1"><FirmMark firm={firm} accent="transparent" size={40} /></div>}
+          <div>{wide ? <div className="rounded-lg bg-white px-2 py-1"><Banner src={firm.logo_url!} height={60} /></div> : <div className="font-display text-[18px] font-semibold">{opts.slip_firm_name?.trim() || firm.legal_name || firm.name}</div>}<div className="text-white/70">{address(firm)}</div></div>
         </div>
         <div className="text-right"><div className="text-white/60 text-[11px] uppercase tracking-wider">Salary slip</div><div className="font-display text-[16px] font-semibold">{monthLabel(month)}</div></div>
       </div>
@@ -144,10 +147,11 @@ function Modern({ firm, opts, month, slip }: Props) {
 /* ─────────────── Compact: minimal, single list, fits half page ─────────────── */
 function Compact({ firm, opts, month, slip }: Props) {
   const a = opts.slip_accent;
+  const wide = useWideLogo(opts.slip_show_logo ? firm.logo_url : null);
   return (
     <div className="bg-white px-6 py-5 text-[12px] text-ink" style={{ borderTop: `4px solid ${a}`, boxShadow: "0 0 0 1px #e6e8ef" }}>
       <div className="flex items-baseline justify-between">
-        <div className="flex items-center gap-2">{opts.slip_show_logo && <FirmMark firm={firm} accent={a} size={28} />}<span className="font-display text-[15px] font-semibold">{opts.slip_firm_name?.trim() || firm.legal_name || firm.name}</span></div>
+        <div className="flex items-center gap-2">{wide ? <Banner src={firm.logo_url!} height={48} /> : <>{opts.slip_show_logo && <FirmMark firm={firm} accent={a} size={28} />}<span className="font-display text-[15px] font-semibold">{opts.slip_firm_name?.trim() || firm.legal_name || firm.name}</span></>}</div>
         <span className="text-ink-3">Payslip · {monthLabel(month)}</span>
       </div>
       <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-ink-2">

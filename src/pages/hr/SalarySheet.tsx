@@ -5,6 +5,7 @@ import { supabase } from "../../lib/supabase";
 import { useAuth } from "../../lib/auth";
 import { useSettings } from "../../lib/hooks";
 import { Button, Skeleton } from "../../components/ui";
+import { Banner, useWideLogo } from "../../components/Letterhead";
 import { buildRegister, type RegisterRow } from "../../lib/register";
 import { monthLabel } from "../../lib/format";
 import type { Payslip } from "../../lib/types";
@@ -87,6 +88,8 @@ export default function SalarySheet() {
     setTimeout(() => window.print(), 500);
   }, [groups, params, settings, month, branchOnly]);
 
+  const logo = settings?.slip_show_logo !== false ? firm?.logo_url ?? null : null;
+  const wide = useWideLogo(logo);
   if (!reg || !firm) return <div className="p-10"><Skeleton className="h-[500px]" /></div>;
   const fixed = reg.columns.filter((c) => c.group === "fixed"), variable = reg.columns.filter((c) => c.group === "variable"), deds = reg.columns.filter((c) => c.group === "deduction");
   const marathi = firm.language === "en_mr";
@@ -98,8 +101,11 @@ export default function SalarySheet() {
   const sheet = (gs: typeof groups, title: string | null, key: string) => (
         <div key={key} className="sh sheet-page mx-auto max-w-[1600px] bg-white p-6 print:p-0">
           <div className="mb-3 text-center">
-            <div className="text-[15px] font-bold">{settings?.slip_firm_name?.trim() || firm.legal_name || firm.name}</div>
-            {settings?.slip_firm_name?.trim() && <div className="text-[11px]">{firm.legal_name || firm.name}</div>}
+            {logo && wide ? <Banner src={logo} height={64} className="mx-auto" /> : <div className="flex items-center justify-center gap-3">
+              {logo && <img src={logo} alt="" style={{ height: 44, width: "auto" }} />}
+              <div><div className="text-[15px] font-bold">{settings?.slip_firm_name?.trim() || firm.legal_name || firm.name}</div>
+              {settings?.slip_firm_name?.trim() && <div className="text-[11px]">{firm.legal_name || firm.name}</div>}</div>
+            </div>}
             <div className="mt-1 text-[12px] font-semibold">Salary sheet{marathi ? " / पगार पत्रक" : ""} — {monthLabel(month)}{title ? ` — ${title}` : ""}</div>
           </div>
           <table>
