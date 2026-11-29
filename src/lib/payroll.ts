@@ -27,13 +27,17 @@ export function leaveYearStart(s: FirmSettings, month: string) {
   return `${y}-${String(ys).padStart(2, "0")}-01`;
 }
 
-/** Professional tax for a month's gross: by slab (matching gender, or "all") when slabs are set, else the flat rule. */
-export function professionalTax(s: FirmSettings, gross: number, gender?: string | null) {
+/**
+ * Professional tax for a month's gross: by slab (matching gender, or "all") when slabs are set, else the flat rule.
+ * A slab can carry a different February amount (Maharashtra: 200 a month, 300 in February = 2,500 a year).
+ */
+export function professionalTax(s: FirmSettings, gross: number, gender?: string | null, month?: string) {
   const slabs = s.pt_slabs ?? [];
   if (!slabs.length) return gross > Number(s.pt_threshold) ? Number(s.pt_amount) : 0;
   const g = gender === "F" ? "F" : "M";
   const hit = slabs.find((x) => (x.gender === "all" || x.gender === g) && gross >= Number(x.from) && (x.to == null || gross <= Number(x.to)));
-  return hit ? Number(hit.amount) : 0;
+  if (!hit) return 0;
+  return month?.slice(5, 7) === "02" && hit.feb != null ? Number(hit.feb) : Number(hit.amount);
 }
 
 /** A loan's EMI due this month, already capped at the outstanding balance. */
@@ -132,7 +136,7 @@ export function computeSlip(
   if (s.pf_enabled && e.pf_applicable) ded("pf", "Provident Fund (EPF)", (Math.min(basic, Number(s.pf_wage_cap)) * Number(s.pf_rate)) / 100);
   if (s.esi_enabled && e.esi_applicable && monthlyGross(e) <= Number(s.esi_threshold))
     ded("esi", "ESI", Math.ceil((gross * Number(s.esi_rate)) / 100));
-  if (s.pt_enabled) ded("pt", "Professional Tax", professionalTax(s, gross, e.gender));
+  if (s.pt_enabled) ded("pt", "Professional Tax", professionalTax(s, gross, e.gender, month));
   if (s.tds_enabled && Number(s.tds_rate) > 0) ded("tds", "Income Tax (TDS)", (gross * Number(s.tds_rate)) / 100);
   for (const c of heads.filter((c) => c.kind === "deduction")) {
     const amount = override(c) ?? (c.calc === "pct_basic" ? (basic * Number(c.value)) / 100 : c.calc === "pct_gross" ? (gross * Number(c.value)) / 100 : headValue(c));

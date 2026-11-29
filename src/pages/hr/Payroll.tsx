@@ -42,14 +42,15 @@ export default function Payroll() {
     if (!settings || !firm) return;
     setBusy(true);
     const end = ymd(new Date(parseYmd(month).getFullYear(), parseYmd(month).getMonth(), daysInMonth(month)));
-    const { data: existing } = await supabase.from("payroll_runs").select("id").eq("month", month).maybeSingle();
-    // Approved expense claims are paid with this payroll; recalculating first puts last time's claims back in the queue.
+    const fail = (msg: string) => { setBusy(false); toast("error", `${msg} Nothing was changed. Check your internet and try again.`); };
+    const { data: existing, error: e0 } = await supabase.from("payroll_runs").select("id, status").eq("month", month).maybeSingle();
+    if (e0) return fail("Couldn't check this month's payroll.");
+    // Another admin may have finalized it since this page loaded: never reopen it from here.
+    if (existing?.status === "finalized") { setBusy(false); load(); return toast("error", "This payroll was finalized. Reopen it first to recalculate."); }
     const claimsOn = hasFeature(firm, "reimbursements");
-    if (claimsOn && existing) await supabase.from("reimbursements").update({ status: "approved", paid_run_id: null }).eq("paid_run_id", existing.id);
-    const { data: claims } = claimsOn
-      ? await supabase.from("reimbursements").select("id, employee_id, amount").eq("status", "approved").is("paid_run_id", null).lte("claim_date", end)
-      : { data: [] as { id: string; employee_id: string; amount: number }[] };
-    const [{ data: emps }, { data: att }, { data: hol }, { data: amounts }, { data: loans }, { data: recs }] = await Promise.all([
+    // Load everything first; if any read fails, stop before changing anything (a missing attendance list would
+    // otherwise make everyone look absent).
+    const [{ data: emps, error: r1 }, { data: att, error: r2 }, { data: hol, error: r3 }, { data: amounts, error: r4 }, { data: loans, error: r5 }, { data: recs, error: r6 }] = await Promise.all([
       supabase.from("employees").select("*").eq("status", "active"),
       supabase.from("attendance").select("*").gte("date", month).lte("date", end),
       supabase.from("holidays").select("*").gte("date", month).lte("date", end),
@@ -58,14 +59,23 @@ export default function Payroll() {
       supabase.from("loan_recoveries").select("loan_id, amount, run_id"),
     ]);
     // "Changes every month" amounts entered on the Monthly inputs page.
-    const { data: mi } = await supabase.from("monthly_inputs").select("employee_id, head_id, amount").eq("month", month);
+    const { data: mi, error: r7 } = await supabase.from("monthly_inputs").select("employee_id, head_id, amount").eq("month", month);
     // Yearly leave quotas: paid leave already taken this leave year, before this month.
     const ys = leaveYearStart(settings, month);
     const usedBefore = new Map<string, number>();
+    let r8 = null;
     if (ys < month) {
-      const { data: prior } = await supabase.from("attendance").select("employee_id").eq("status", "paid_leave").gte("date", ys).lt("date", month);
+      const { data: prior, error } = await supabase.from("attendance").select("employee_id").eq("status", "paid_leave").gte("date", ys).lt("date", month);
+      r8 = error;
       for (const x of prior ?? []) usedBefore.set(x.employee_id, (usedBefore.get(x.employee_id) ?? 0) + 1);
     }
+    // Approved expense claims are paid with this payroll; recalculating puts last time's claims back in the queue.
+    const { data: claimRows, error: r9 } = claimsOn
+      ? await supabase.from("reimbursements").select("id, employee_id, amount, status, paid_run_id").lte("claim_date", end)
+          .or(existing ? `and(status.eq.approved,paid_run_id.is.null),paid_run_id.eq.${existing.id}` : "and(status.eq.approved,paid_run_id.is.null)")
+      : { data: [] as { id: string; employee_id: string; amount: number }[], error: null };
+    if (r1 || r2 || r3 || r4 || r5 || r6 || r7 || r8 || r9) return fail("Couldn't load all the data for this month.");
+    const claims = claimRows ?? [];
     // Balance before this month = principal minus everything recovered in other months (this month is recalculated).
     const recovered = new Map<string, number>();
     for (const x of recs ?? []) if (x.run_id !== existing?.id) recovered.set(x.loan_id, (recovered.get(x.loan_id) ?? 0) + Number(x.amount));
@@ -101,7 +111,8 @@ export default function Payroll() {
       firm_id: firm.id, month, status: "draft", total_gross: totals.g, total_net: totals.n, employee_count: computed.length,
     }, { onConflict: "firm_id,month" }).select().single();
     if (error) { setBusy(false); return toast("error", error.message); }
-    await supabase.from("payslips").delete().eq("run_id", r.id);
+    const { error: eDel } = await supabase.from("payslips").delete().eq("run_id", r.id);
+    if (eDel) { setBusy(false); return toast("error", eDel.message); }
     const { data: inserted, error: e2 } = await supabase.from("payslips").insert(computed.map(({ e, s }) => ({
       run_id: r.id, firm_id: firm.id, employee_id: e.id, month, snapshot: s, gross: s.gross, total_deductions: s.total_deductions, net_pay: s.net_pay,
     }))).select("id, employee_id");
@@ -116,6 +127,12 @@ export default function Payroll() {
       if (e3) { setBusy(false); return toast("error", e3.message); }
     }
     const paidClaims = computed.flatMap((x) => x.claimIds);
+    // Claims paid with this month last time but not included now (e.g. that person has no payslip) go back to the queue.
+    const dropped = claims.filter((c) => (c as { paid_run_id?: string | null }).paid_run_id === r.id && !paidClaims.includes(c.id)).map((c) => c.id);
+    if (dropped.length) {
+      const { error: eDrop } = await supabase.from("reimbursements").update({ status: "approved", paid_run_id: null }).in("id", dropped);
+      if (eDrop) { setBusy(false); return toast("error", eDrop.message); }
+    }
     if (paidClaims.length) {
       const { error: e4 } = await supabase.from("reimbursements").update({ status: "paid", paid_run_id: r.id }).in("id", paidClaims);
       if (e4) { setBusy(false); return toast("error", e4.message); }

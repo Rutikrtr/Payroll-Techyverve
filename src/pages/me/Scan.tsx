@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import jsQR from "jsqr";
+import { Capacitor } from "@capacitor/core";
 import { AlertCircle, ArrowLeft, Camera, CheckCircle2, Flashlight, FlashlightOff, Loader2, LogIn, LogOut, MapPin, QrCode, RotateCcw, X } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import { getFix, locationPermission, locationHelp, type Fix } from "../../lib/location";
@@ -179,7 +180,9 @@ function Camera_({ onCode, loc }: { onCode: (text: string) => void; loc: string 
         };
         tick();
       } catch {
-        setErr("Camera access was blocked. Allow camera permission for this site, or scan the QR with your phone's camera app.");
+        setErr(Capacitor.isNativePlatform()
+          ? "Camera is blocked for Payverve. Open phone Settings → Apps → Payverve → Permissions → Camera → Allow, then come back."
+          : "Camera access was blocked. Allow camera permission for this site, or scan the QR with your phone's camera app.");
       }
     })();
     return () => { stopped = true; cancelAnimationFrame(raf); stream?.getTracks().forEach((t) => t.stop()); };

@@ -125,14 +125,20 @@ export default function MonthlyInputs() {
     const { error } = up.length ? await supabase.from("monthly_inputs").upsert(up, { onConflict: "employee_id,month,head_id" }) : { error: null };
     if (error) { setBusy(false); return toast("error", error.message); }
     if (keep.length) { const { error: e1 } = await supabase.from("employee_head_amounts").upsert(keep, { onConflict: "employee_id,head_id" }); if (e1) { setBusy(false); return toast("error", e1.message); } }
+    // Deletes go 100 employees per request (keeps the request short for big firms); any failure stops with a message.
+    const chunks = (ids: string[]) => Array.from({ length: Math.ceil(ids.length / 100) }, (_, i) => ids.slice(i * 100, i * 100 + 100));
     for (const h of heads.filter(standing)) {
-      const ids = clear.filter((d) => d.head_id === h.id).map((d) => d.employee_id);
-      if (ids.length) await supabase.from("employee_head_amounts").delete().eq("head_id", h.id).in("employee_id", ids);
+      for (const ids of chunks(clear.filter((d) => d.head_id === h.id).map((d) => d.employee_id))) {
+        const { error: e2 } = await supabase.from("employee_head_amounts").delete().eq("head_id", h.id).in("employee_id", ids);
+        if (e2) { setBusy(false); return toast("error", e2.message); }
+      }
     }
     if (keep.length || clear.length) setUsualMap((m) => { const n = new Map(m); for (const k of keep) n.set(`${k.employee_id}:${k.head_id}`, Number(k.amount)); for (const c of clear) n.delete(`${c.employee_id}:${c.head_id}`); return n; });
     for (const h of heads) {
-      const ids = del.filter((d) => d.head_id === h.id).map((d) => d.employee_id);
-      if (ids.length) await supabase.from("monthly_inputs").delete().eq("month", month).eq("head_id", h.id).in("employee_id", ids);
+      for (const ids of chunks(del.filter((d) => d.head_id === h.id).map((d) => d.employee_id))) {
+        const { error: e3 } = await supabase.from("monthly_inputs").delete().eq("month", month).eq("head_id", h.id).in("employee_id", ids);
+        if (e3) { setBusy(false); return toast("error", e3.message); }
+      }
     }
     // Remember each employee's travel distance and cashier rate for next month.
     const updates = (employees ?? []).flatMap((e) => {
@@ -146,7 +152,9 @@ export default function MonthlyInputs() {
     });
     // 10 at a time instead of one by one (300 employees: ~30 round trips, not 300).
     for (let i = 0; i < updates.length; i += 10) {
-      await Promise.all(updates.slice(i, i + 10).map((u) => supabase.from("employees").update(u.p).eq("id", u.id)));
+      const res = await Promise.all(updates.slice(i, i + 10).map((u) => supabase.from("employees").update(u.p).eq("id", u.id)));
+      const bad = res.find((x) => x.error);
+      if (bad) { setBusy(false); return toast("error", bad.error!.message); }
     }
     setBusy(false); setSaved(JSON.stringify(grid));
     toast("ok", `Saved for ${monthLabel(month)}. Run payroll to include them.`);

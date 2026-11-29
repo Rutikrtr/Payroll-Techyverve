@@ -245,8 +245,8 @@ function Holidays() {
 }
 
 const MH_SLABS: PtSlab[] = [
-  { gender: "M", from: 0, to: 7500, amount: 0 }, { gender: "M", from: 7501, to: 10000, amount: 175 }, { gender: "M", from: 10001, to: null, amount: 200 },
-  { gender: "F", from: 0, to: 25000, amount: 0 }, { gender: "F", from: 25001, to: null, amount: 200 },
+  { gender: "M", from: 0, to: 7500, amount: 0 }, { gender: "M", from: 7501, to: 10000, amount: 175 }, { gender: "M", from: 10001, to: null, amount: 200, feb: 300 },
+  { gender: "F", from: 0, to: 25000, amount: 0 }, { gender: "F", from: 25001, to: null, amount: 200, feb: 300 },
 ];
 
 /** Professional tax: a flat rule, or slabs by monthly gross for men and women (e.g. Maharashtra). */
@@ -268,13 +268,14 @@ function PtRules({ s, up, num }: { s: FirmSettings; up: (p: Partial<FirmSettings
       ) : (
         <div className="overflow-x-auto rounded-xl ring-1 ring-line">
           <table className="w-full text-[13px]">
-            <thead><tr><th className="th">For</th><th className="th">Gross from (₹)</th><th className="th">Gross up to (₹)</th><th className="th">PT per month (₹)</th><th className="th w-10" /></tr></thead>
+            <thead><tr><th className="th">For</th><th className="th">Gross from (₹)</th><th className="th">Gross up to (₹)</th><th className="th">PT per month (₹)</th><th className="th">February (₹)</th><th className="th w-10" /></tr></thead>
             <tbody>{slabs.map((x, i) => (
               <tr key={i}>
                 <td className="td"><select className="input h-9" value={x.gender} onChange={(e) => set(i, { gender: e.target.value as PtSlab["gender"] })}><option value="M">Men</option><option value="F">Women</option><option value="all">Everyone</option></select></td>
                 <td className="td"><input className="input num h-9" type="number" min={0} value={x.from} onChange={(e) => set(i, { from: n(e.target.value) })} /></td>
                 <td className="td"><input className="input num h-9" type="number" min={0} placeholder="No limit" value={x.to ?? ""} onChange={(e) => set(i, { to: e.target.value === "" ? null : Number(e.target.value) })} /></td>
                 <td className="td"><input className="input num h-9" type="number" min={0} value={x.amount} onChange={(e) => set(i, { amount: n(e.target.value) })} /></td>
+                <td className="td"><input className="input num h-9" type="number" min={0} placeholder="Same" aria-label="February amount" value={x.feb ?? ""} onChange={(e) => set(i, { feb: e.target.value === "" ? null : Number(e.target.value) })} /></td>
                 <td className="td"><IconButton label="Remove slab" onClick={() => up({ pt_slabs: slabs.filter((_, j) => j !== i) })}><Trash2 className="size-4" /></IconButton></td>
               </tr>
             ))}</tbody>

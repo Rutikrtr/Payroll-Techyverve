@@ -109,7 +109,7 @@ export interface Payslip {
   snapshot: SlipSnapshot; gross: number; total_deductions: number; net_pay: number;
 }
 
-export type PtSlab = { gender: "M" | "F" | "all"; from: number; to: number | null; amount: number };
+export type PtSlab = { gender: "M" | "F" | "all"; from: number; to: number | null; amount: number; /** February amount when it differs (Maharashtra: 300) */ feb?: number | null };
 
 export type Shift = { id: string; name: string; start: string; end: string; grace: number };
 
