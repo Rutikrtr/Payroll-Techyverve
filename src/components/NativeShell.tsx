@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Capacitor, registerPlugin } from "@capacitor/core";
+import { Capacitor } from "@capacitor/core";
 import { Geolocation } from "@capacitor/geolocation";
 import { Camera, MapPin, Settings } from "lucide-react";
 import { installNative } from "../lib/native";
@@ -8,12 +8,8 @@ import { warmLocation } from "../lib/location";
 import { App } from "@capacitor/app";
 import { Button } from "./ui";
 
-type Status = { enabled: boolean; permission: "precise" | "approximate" | "denied" };
-const LocationCheck = registerPlugin<{
-  status(): Promise<Status>;
-  enable(): Promise<void>;
-  openAppSettings(): Promise<void>;
-}>("LocationCheck");
+import { LocationCheck } from "../lib/nativePlugins";
+import AppUpdate from "./AppUpdate";
 
 const CAMERA_KEY = "payverve-camera-asked";
 
@@ -55,7 +51,8 @@ export default function NativeShell() {
     return () => clearInterval(t);
   }, [problem, check]);
 
-  if (!native || !problem || later) return null;
+  if (!native) return null;
+  if (!problem || later) return <AppUpdate />;
 
   async function fix() {
     setBusy(true);

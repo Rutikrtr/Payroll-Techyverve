@@ -53,4 +53,6 @@
     <!-- Camera for reading the QR inside the app. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <!-- In-app updates (APK shared directly, not through Play): open the installer for the downloaded update. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 </manifest>

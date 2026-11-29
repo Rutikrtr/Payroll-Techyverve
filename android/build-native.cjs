@@ -31,6 +31,19 @@ run(path.join(BT, "apksigner.bat"), ["verify", signed], PROJECT);
 fs.rmSync(signed + ".idsig", { force: true });
 console.log("APK:", signed, fs.statSync(signed).size, "bytes");
 
+// In-app updates: the app reads this file to offer "Update now" (notes and required-version in android/release.json).
+const gradle = fs.readFileSync(path.join(PROJECT, "app", "build.gradle"), "utf8");
+const release = JSON.parse(fs.readFileSync(path.join(__dirname, "release.json"), "utf8"));
+const version = {
+  versionCode: Number(gradle.match(/versionCode (\d+)/)[1]),
+  versionName: gradle.match(/versionName "([^"]+)"/)[1],
+  url: "https://payroll.techyverve.workers.dev/downloads/techyverve.apk",
+  notes: release.notes || "",
+  minVersionCode: Number(release.minVersionCode) || 0,
+};
+fs.writeFileSync(path.join(__dirname, "..", "public", "downloads", "app-version.json"), JSON.stringify(version, null, 2) + "\n");
+console.log("Version file:", version.versionName, "(" + version.versionCode + ")");
+
 // Play Store upload bundle, signed with the same key (outside the repo, next to the keystore).
 const aab = path.join(PROJECT, "app", "build", "outputs", "bundle", "release", "app-release.aab");
 const aabOut = path.join(SIGNING, "payverve-playstore.aab");
