@@ -250,7 +250,7 @@ function Row({ icon, title, format, desc, extra, children }: { icon: ReactNode; 
     <div className="flex flex-wrap items-center gap-3 px-4 py-3 transition-colors hover:bg-canvas/60">
       <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-wine-50 text-wine-700 [&>svg]:size-4">{icon}</div>
       <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-1.5"><span className="truncate text-[14px] font-medium">{title}</span><span className="shrink-0 whitespace-nowrap rounded bg-ink/[.06] px-1.5 py-px text-[10px] font-medium text-ink-3">{format}</span></div>
+        <div className="flex items-center gap-1.5"><span className="truncate text-[14px] font-medium">{title}</span><span className="shrink-0 whitespace-nowrap rounded bg-ink/[.06] px-1.5 py-px text-[11px] font-medium text-ink-3">{format}</span></div>
         <div className="truncate text-[12px] text-ink-3">{desc}</div>
         {extra && <div className="mt-1.5">{extra}</div>}
       </div>

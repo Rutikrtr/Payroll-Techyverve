@@ -216,7 +216,7 @@ export default function Dashboard() {
               return (
                 <li key={h.id} className="flex items-center gap-3 rounded-lg border border-line p-3">
                   <div className="flex w-11 flex-col items-center rounded-md bg-wine-50 py-1 text-wine-700">
-                    <span className="text-[10px] font-semibold uppercase">{dt.toLocaleDateString("en-IN", { month: "short" })}</span>
+                    <span className="text-[11px] font-semibold uppercase">{dt.toLocaleDateString("en-IN", { month: "short" })}</span>
                     <span className="num font-display text-[18px] font-semibold leading-none">{dt.getDate()}</span>
                   </div>
                   <div><div className="font-medium">{h.name}</div><div className="text-[12px] text-ink-3">{dt.toLocaleDateString("en-IN", { weekday: "long" })}</div></div>

@@ -145,7 +145,7 @@ export default function SalarySheet() {
               {gs.length > 1 && <tr className="grand"><td className="sh-td l" colSpan={4}>Grand total ({gs.flatMap((g) => g.rows).length})</td>{numCells(gs.flatMap((g) => g.rows))}</tr>}
             </tbody>
           </table>
-          <div className="mt-10 flex justify-between px-6 text-[10px]">
+          <div className="mt-10 flex justify-between px-6 text-[11px]">
             {["Prepared by", "Checked by", "Manager", "Chief Executive Officer"].map((x) => <div key={x} className="text-center"><div className="mb-1 h-8 w-40 border-b border-[#1a1216]" />{x}</div>)}
           </div>
         </div>

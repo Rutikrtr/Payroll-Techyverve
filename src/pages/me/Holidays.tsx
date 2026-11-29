@@ -19,7 +19,7 @@ function DateTile({ date, muted }: { date: string; muted?: boolean }) {
   const d = parseYmd(date);
   return (
     <div className={cx("flex w-12 shrink-0 flex-col items-center rounded-lg py-1.5", muted ? "bg-canvas text-ink-4" : "bg-wine-50 text-wine-700")}>
-      <span className="text-[10px] font-semibold uppercase">{d.toLocaleDateString("en-IN", { month: "short" })}</span>
+      <span className="text-[11px] font-semibold uppercase">{d.toLocaleDateString("en-IN", { month: "short" })}</span>
       <span className="num font-display text-[20px] font-semibold leading-none">{d.getDate()}</span>
     </div>
   );

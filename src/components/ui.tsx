@@ -36,7 +36,7 @@ export function Button({
 export function IconButton({ label, children, className, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { label: string }) {
   return (
     <button aria-label={label} title={label} {...rest}
-      className={cx("inline-flex size-9 items-center justify-center rounded-lg text-ink-3 hover:bg-ink/5 hover:text-ink transition-colors cursor-pointer disabled:opacity-40", className)}>
+      className={cx("tap inline-flex size-9 items-center justify-center rounded-lg text-ink-3 hover:bg-ink/5 hover:text-ink transition-colors cursor-pointer disabled:opacity-40", className)}>
       {children}
     </button>
   );

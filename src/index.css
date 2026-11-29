@@ -4,8 +4,8 @@
 
 @layer base {
   /* Neutral colours as variables so the employee app can switch to dark. Burgundy (wine) stays the same. */
-  :root, .keep-light { --ink: 28 24 26; --ink-2: 70 64 67; --ink-3: 112 105 108; --ink-4: 160 153 156; --line: 230 227 225; --canvas: 247 246 244; --surface: 255 255 255; }
-  html[data-theme="dark"] { color-scheme: dark; --ink: 240 237 238; --ink-2: 204 198 200; --ink-3: 152 146 149; --ink-4: 106 100 103; --line: 44 41 43; --canvas: 18 17 18; --surface: 27 25 26; }
+  :root, .keep-light { --ink: 28 24 26; --ink-2: 70 64 67; --ink-3: 112 105 108; --ink-4: 138 131 134; --line: 230 227 225; --canvas: 247 246 244; --surface: 255 255 255; }
+  html[data-theme="dark"] { color-scheme: dark; --ink: 240 237 238; --ink-2: 204 198 200; --ink-3: 152 146 149; --ink-4: 124 118 121; --line: 44 41 43; --canvas: 18 17 18; --surface: 27 25 26; }
   html { -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   /* App feel: no double-tap zoom, no rubber-band / pull-to-refresh, no grey tap flash. */
   html, body { touch-action: manipulation; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
@@ -101,3 +101,5 @@ html[data-theme="dark"] .th { background-color: #1f1d1e; }
 @keyframes sheet-up { from { transform: translateY(40px); opacity: .4; } to { transform: none; opacity: 1; } }
 .animate-sheet { animation: sheet-up .24s cubic-bezier(.2,.8,.2,1); }
 @media (max-width: 639px) { .modal-foot > * { flex: 1 1 0; } }
+/* Touch screens: small icon and compact buttons get a 44px tap area. */
+@media (pointer: coarse) { .tap { min-width: 44px; min-height: 44px; } }

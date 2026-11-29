@@ -21,7 +21,7 @@ function EmployeeTabBar() {
         className="flex flex-1 flex-col items-center justify-center gap-0.5">
         <span className={cx("flex h-10 w-12 items-center justify-center rounded-full transition-colors duration-200",
           on ? "bg-wine-700/15 text-wine-700" : "text-ink-3 active:scale-95")}>{icon}</span>
-        <span className={cx("text-[10px] font-medium leading-none transition-colors", on ? "text-ink" : "text-ink-4")}>{label}</span>
+        <span className={cx("text-[11px] font-medium leading-none transition-colors", on ? "text-ink" : "text-ink-4")}>{label}</span>
       </Link>
     );
   };

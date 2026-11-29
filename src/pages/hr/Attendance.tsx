@@ -287,7 +287,7 @@ function Monthly() {
               const k = dayKind(d, settings, hset);
               return <th key={d} className={cx("th !px-0 w-8 text-center", k !== "working" && "!bg-canvas")}>
                 <div className="font-semibold text-ink-2">{parseYmd(d).getDate()}</div>
-                <div className="text-[10px]">{parseYmd(d).toLocaleDateString("en-IN", { weekday: "narrow" })}</div>
+                <div className="text-[11px]">{parseYmd(d).toLocaleDateString("en-IN", { weekday: "narrow" })}</div>
               </th>;
             })}
             {["P", "A", "HD", "L"].map((h) => <th key={h} className="th text-center">{h}</th>)}
@@ -307,7 +307,7 @@ function Monthly() {
                       <td key={d} className={cx("border-b border-line/70 p-0.5 text-center", k !== "working" && "bg-canvas")}>
                         <button onClick={() => cycle(e.id, d)} disabled={d > today()}
                           aria-label={`${e.full_name} ${d}: ${s?.label ?? (k === "working" ? "unmarked" : k)}`}
-                          className="flex h-7 w-7 items-center justify-center rounded-md text-[10px] font-bold cursor-pointer disabled:cursor-default hover:ring-2 hover:ring-wine-200"
+                          className="flex h-7 w-7 items-center justify-center rounded-md text-[11px] font-bold cursor-pointer disabled:cursor-default hover:ring-2 hover:ring-wine-200"
                           style={s ? { background: s.color + "1f", color: s.color } : undefined}>
                           {s?.short ?? (k === "holiday" ? "H" : k === "week_off" ? "·" : "")}
                         </button>
