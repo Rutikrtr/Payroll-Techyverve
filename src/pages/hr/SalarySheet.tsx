@@ -170,6 +170,7 @@ export default function SalarySheet() {
         @page { size: A4 landscape; margin: 8mm; }
         .sh { font-size: 9px; line-height: 1.25; color: #1a1216; }
         .sh table { border-collapse: collapse; width: 100%; }
+        @media screen { .sh { overflow-x: auto; } }
         .sh-th { border: 1px solid #c9bfc3; background: #f3e7eb; padding: 3px 4px; font-weight: 600; text-align: center; vertical-align: bottom; }
         .sh-td { border: 1px solid #ddd3d6; padding: 2px 4px; text-align: right; white-space: nowrap; }
         .sh-td.l { text-align: left; white-space: normal; }

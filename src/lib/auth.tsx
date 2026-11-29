@@ -60,7 +60,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (document.visibilityState !== "visible" || Date.now() - last < 60_000) return; // focus + visibility fire together
       last = Date.now();
       const { error } = await supabase.auth.getUser();
-      if (error && (error.status === 401 || error.status === 403)) await supabase.auth.signOut({ scope: "local" });
+      if (error && (error.status === 401 || error.status === 403)) {
+        try { sessionStorage.setItem("signin-why", "expired"); } catch { /* private mode */ }
+        await supabase.auth.signOut({ scope: "local" });
+      }
     };
     verify();
     const i = setInterval(verify, 300_000);

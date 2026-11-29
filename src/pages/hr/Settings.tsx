@@ -266,7 +266,7 @@ function PtRules({ s, up, num }: { s: FirmSettings; up: (p: Partial<FirmSettings
       {!slabs.length ? (
         <div className="grid gap-4 sm:grid-cols-2"><Field label="PT amount (₹)"><input {...num("pt_amount")} /></Field><Field label="Applies above gross (₹)"><input {...num("pt_threshold")} /></Field></div>
       ) : (
-        <div className="overflow-hidden rounded-xl ring-1 ring-line">
+        <div className="overflow-x-auto rounded-xl ring-1 ring-line">
           <table className="w-full text-[13px]">
             <thead><tr><th className="th">For</th><th className="th">Gross from (₹)</th><th className="th">Gross up to (₹)</th><th className="th">PT per month (₹)</th><th className="th w-10" /></tr></thead>
             <tbody>{slabs.map((x, i) => (
@@ -298,7 +298,7 @@ function ShiftsEditor({ s, up }: { s: FirmSettings; up: (p: Partial<FirmSettings
     <div className="space-y-3">
       {shifts.length === 0 && <p className="text-[13px] text-ink-3">No shifts yet. Add your first shift, e.g. Morning 07:00–15:00 or General 09:30–18:30.</p>}
       {shifts.length > 0 && (
-        <div className="overflow-hidden rounded-xl ring-1 ring-line">
+        <div className="overflow-x-auto rounded-xl ring-1 ring-line">
           <table className="w-full text-[13px]">
             <thead><tr><th className="th">Shift name</th><th className="th">Start</th><th className="th">End</th><th className="th">Late grace (min)</th><th className="th w-10" /></tr></thead>
             <tbody>{shifts.map((x, i) => (

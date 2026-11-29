@@ -86,9 +86,17 @@ export function Badge({ tone = "neutral", children, dot }: { tone?: Tone; childr
   );
 }
 
+/** Page title bar. It stays at the top while the page scrolls; a hairline appears once content passes under it. */
 export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: ReactNode; actions?: ReactNode }) {
+  const [stuck, setStuck] = useState(false);
+  useEffect(() => {
+    const on = () => setStuck(window.scrollY > 8);
+    on(); window.addEventListener("scroll", on, { passive: true });
+    return () => window.removeEventListener("scroll", on);
+  }, []);
   return (
-    <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between mb-6">
+    <div className={cx("page-head no-print sticky top-14 z-20 -mx-4 -mt-6 mb-6 flex flex-col gap-4 bg-canvas/90 px-4 pb-4 pt-6 backdrop-blur-md transition-[box-shadow] sm:-mx-6 sm:flex-row sm:items-end sm:justify-between sm:px-6 lg:top-0 lg:-mx-10 lg:-mt-9 lg:px-10 lg:pt-7",
+      stuck && "shadow-[0_1px_0_rgb(var(--line))]")}>
       <div>
         <h1 className="text-[26px] font-medium leading-tight tracking-[-0.02em]">{title}</h1>
         {subtitle && <p className="mt-1 text-ink-3">{subtitle}</p>}
@@ -176,16 +184,18 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const push = useCallback((kind: Toast["kind"], text: string) => {
     const id = Date.now() + Math.random();
     setItems((t) => [...t, { id, kind, text }]);
-    setTimeout(() => setItems((t) => t.filter((x) => x.id !== id)), 4200);
+    // Errors stay longer so there's time to read them; both can be closed early.
+    setTimeout(() => setItems((t) => t.filter((x) => x.id !== id)), kind === "error" ? 8000 : 4200);
   }, []);
   return (
     <ToastCtx.Provider value={push}>
       {children}
-      <div role="status" aria-live="polite" className="fixed right-4 left-4 sm:left-auto sm:bottom-4 z-[60] flex flex-col gap-2 sm:w-96" style={{ bottom: "max(16px, calc(env(safe-area-inset-bottom) + 96px))" }}>
+      <div role="status" aria-live="polite" className="toast-stack fixed left-4 right-4 z-[70] flex flex-col gap-2 sm:left-auto sm:right-6 sm:w-96">
         {items.map((t) => (
           <div key={t.id} className="animate-pop flex items-start gap-3 rounded-2xl bg-[#1d1519] text-[#f7eff2] px-4 py-3 text-[14px] shadow-[0_16px_40px_-12px_rgba(0,0,0,.6)] ring-1 ring-white/10">
             {t.kind === "ok" ? <CheckCircle2 className="size-5 shrink-0 text-emerald-300" aria-hidden /> : <AlertCircle className="size-5 shrink-0 text-rose-300" aria-hidden />}
-            <span>{t.text}</span>
+            <span className="min-w-0 flex-1 break-words">{t.text}</span>
+            <button type="button" aria-label="Dismiss" onClick={() => setItems((x) => x.filter((y) => y.id !== t.id))} className="-mr-1 -mt-0.5 rounded-md p-1 text-white/50 transition-colors hover:bg-white/10 hover:text-white cursor-pointer"><X className="size-4" /></button>
           </div>
         ))}
       </div>

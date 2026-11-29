@@ -9,6 +9,12 @@ export const supabase = createClient(
 async function invoke<T>(fn: string, body: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.functions.invoke(fn, { body });
   if (error) {
+    // Session ended (signed out on this device or from another one): back to sign-in with a clear note.
+    if ((error as any).context?.status === 401 && fn !== "code-login") {
+      try { sessionStorage.setItem("signin-why", "expired"); } catch { /* private mode */ }
+      await supabase.auth.signOut({ scope: "local" });
+      throw new Error("Your session has ended. Please sign in again.");
+    }
     let msg = error.message;
     try { msg = (await (error as any).context.json()).error ?? msg; } catch { /* keep default */ }
     throw new Error(msg);

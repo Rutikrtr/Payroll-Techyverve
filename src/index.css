@@ -110,4 +110,9 @@ html[data-theme="dark"] .th { background-color: #1f1d1e; }
   .wco-bar { display: block; position: sticky; top: 0; z-index: 30; height: env(titlebar-area-height, 32px); margin-bottom: calc(-1 * env(titlebar-area-height, 32px));
     -webkit-app-region: drag; app-region: drag; }
   main#main { padding-top: calc(env(titlebar-area-height, 32px) + 12px); }
+  .page-head { top: 0 !important; margin-top: calc(-1 * (env(titlebar-area-height, 32px) + 12px)) !important; padding-top: calc(env(titlebar-area-height, 32px) + 16px) !important; }
 }
+
+/* Toasts: above the phone's bottom nav on small screens, bottom-right corner on desktop. */
+.toast-stack { bottom: max(16px, calc(env(safe-area-inset-bottom) + 96px)); }
+@media (min-width: 640px) { .toast-stack { bottom: 24px; } }

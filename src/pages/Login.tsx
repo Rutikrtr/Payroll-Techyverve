@@ -16,6 +16,14 @@ export default function Login() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  // Why we came back to sign-in (session ended, account not set up, workspace suspended).
+  const [why] = useState(() => { try { return sessionStorage.getItem("signin-why"); } catch { return null; } });
+  useEffect(() => { try { sessionStorage.removeItem("signin-why"); } catch { /* private mode */ } }, []);
+  const WHY: Record<string, { t: string; d: string }> = {
+    expired: { t: "Please sign in again", d: "Your session ended, for example because this account signed out or was signed in again from another device." },
+    "no-profile": { t: "This login isn't set up yet", d: "The account exists but isn't linked to a firm. Contact your HR administrator or Techyverve support at www.techyverve.in." },
+    suspended: { t: "Workspace paused", d: "Your firm's workspace is currently paused. Contact Techyverve support at www.techyverve.in to restore access." },
+  };
 
   const [params] = useSearchParams();
   const next = params.get("next");
@@ -125,6 +133,7 @@ export default function Login() {
               </div>
             </Field>
             )}
+            {why && WHY[why] && !error && <div role="status" className="rounded-lg bg-amber-50 px-3 py-2.5 text-[13px] text-amber-800 ring-1 ring-amber-200"><div className="font-medium">{WHY[why].t}</div><div className="mt-0.5">{WHY[why].d}</div></div>}
             {error && <div role="alert" className="rounded-lg bg-rose-50 px-3 py-2.5 text-[13px] text-rose-700 ring-1 ring-rose-200">{error}</div>}
             {notice && <div role="status" className="rounded-lg bg-emerald-50 px-3 py-2.5 text-[13px] text-emerald-800 ring-1 ring-emerald-200">{notice}</div>}
             <Button type="submit" className="w-full h-11" loading={busy} disabled={setup === null}>
