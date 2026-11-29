@@ -15,6 +15,28 @@ export function verifyWindow(s: FirmSettings | null | undefined, firm: { feature
   return { start, end: addMin(start, Number(s.mid_check_window) || 30), since: s.mid_check_since ?? null };
 }
 
+/**
+ * Payroll: apply the firm's rule for a missed verification to an employee's attendance rows. A present day becomes
+ * a half day (or absent); a half day becomes absent only under the "absent" rule. Today still counts only once
+ * the window has closed. Returns the rows to calculate with (the saved attendance is not changed).
+ */
+export function applyMissedRule<R extends { date: string; status: string; check_in: string | null; mid_at?: string | null }>(
+  rows: R[], s: FirmSettings | null | undefined, firm: { features?: Features | null; shift_wise?: boolean } | null | undefined,
+  e: Pick<Employee, "shift_id"> | null | undefined, todayYmd: string, nowHHMM: string,
+): { rows: R[]; missed: number } {
+  const rule = s?.mid_missed_rule ?? "none";
+  const w = verifyWindow(s, firm, e);
+  if (!w || rule === "none") return { rows, missed: 0 };
+  let missed = 0;
+  const out = rows.map((r) => {
+    if (r.status !== "present" && r.status !== "half_day") return r;
+    if (verifyState(w, r, r.date === todayYmd, nowHHMM) !== "missed") return r;
+    missed++;
+    return { ...r, status: rule === "absent" ? "absent" : "half_day" };
+  });
+  return { rows: out, missed };
+}
+
 /** Verification state of one attendance row against the window, for badges. */
 export function verifyState(w: { start: string; end: string; since?: string | null } | null, row: { check_in: string | null; mid_at?: string | null; date?: string } | null | undefined, isToday: boolean, nowHHMM: string) {
   if (!w || !row?.check_in) return null;

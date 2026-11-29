@@ -213,7 +213,7 @@ function Daily() {
                       const w = verifyWindow(settings, firm, e); const st = verifyState(w, a, date === today(), nowHHMM());
                       return <td className="td whitespace-nowrap text-[13px]" title={w ? `Window ${w.start}–${w.end}` : "No verification time set"}>
                         {st === "done" ? <span className="font-medium text-ok">{a!.mid_at!.slice(0, 5)}</span>
-                          : st === "missed" ? <Badge tone="bad">Missed</Badge>
+                          : st === "missed" ? <Badge tone="bad">{settings.mid_missed_rule === "half_day" ? "Missed · half day" : settings.mid_missed_rule === "absent" ? "Missed · absent" : "Missed"}</Badge>
                           : st === "open" ? <Badge tone="wine">Open</Badge>
                           : <span className="text-ink-4">—</span>}
                       </td>;

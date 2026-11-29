@@ -1,3 +1,4 @@
+import { applyMissedRule } from "../../lib/verify";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Calculator, ChevronLeft, ChevronRight, Download, Eye, FileText, Lock, Printer, RotateCcw, Search, Unlock } from "lucide-react";
@@ -9,7 +10,7 @@ import { useSettings } from "../../lib/hooks";
 import { computeSlip, leaveYearStart, loanDue, type SlipExtras } from "../../lib/payroll";
 import { hasFeature } from "../../lib/features";
 import Payslip from "../../components/Payslip";
-import { daysInMonth, firstOfMonth, initials, money, monthLabel, parseYmd, ymd } from "../../lib/format";
+import { daysInMonth, firstOfMonth, initials, money, monthLabel, parseYmd, today, ymd } from "../../lib/format";
 
 export default function Payroll() {
   const { firm } = useAuth();
@@ -38,6 +39,7 @@ export default function Payroll() {
   }
   useEffect(() => { load(); }, [month]);
 
+  const nowHHMM = () => { const d = new Date(); return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
   async function generate() {
     if (!settings || !firm) return;
     setBusy(true);
@@ -94,7 +96,10 @@ export default function Payroll() {
 
     // No payslip for someone with nothing earned this month (e.g. salary not set up yet, or no paid days).
     const computed = eligible.map((e) => {
-      const s = computeSlip(e, settings, month, (att ?? []).filter((a) => a.employee_id === e.id), hol ?? [], extrasFor(e.id));
+      // Missed mid-shift verification: the firm's rule (half day / absent) applies to that day here.
+      const mine0 = (att ?? []).filter((a) => a.employee_id === e.id);
+      const { rows: mineAtt } = applyMissedRule(mine0, settings, firm, e, today(), nowHHMM());
+      const s = computeSlip(e, settings, month, mineAtt, hol ?? [], extrasFor(e.id));
       // Reimbursements are paid in full on top of salary; they are not part of PF/ESI/TDS wages (added after those).
       const mine = (claims ?? []).filter((c) => c.employee_id === e.id);
       const reimb = Math.round(mine.reduce((t, c) => t + Number(c.amount), 0));

@@ -105,6 +105,13 @@ export default function Settings() {
                 <p className="mt-0.5 text-[13px] text-ink-3">Employees scan the branch QR once more during this window. Leave the time empty to switch it off.{myFirm?.shift_wise ? " A shift with its own time below uses that instead." : ""}</p>
                 <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                   <Field label="Verify from"><input type="time" className="input" value={(s.mid_check_time ?? "").slice(0, 5)} onChange={(e) => up({ mid_check_time: e.target.value || null, ...(e.target.value && !s.mid_check_since ? { mid_check_since: today() } : {}) })} /></Field>
+                  <Field label="If an employee misses it" hint="Applied when payroll is calculated">
+                    <select className="input" value={s.mid_missed_rule ?? "none"} onChange={(e) => up({ mid_missed_rule: e.target.value as FirmSettings["mid_missed_rule"] })}>
+                      <option value="none">Only record it (no pay cut)</option>
+                      <option value="half_day">Count the day as a half day</option>
+                      <option value="absent">Count the day as absent</option>
+                    </select>
+                  </Field>
                   <Field label="Window (minutes)" hint="How long the scan stays open"><input type="number" className="input num" min={5} max={240} value={s.mid_check_window ?? 30} onChange={(e) => up({ mid_check_window: Math.min(240, Math.max(5, Number(e.target.value) || 30)) })} /></Field>
                 </div>
               </div>

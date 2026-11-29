@@ -136,7 +136,7 @@ function Today({ me }: { me: Employee }) {
 
           {blocked ? <p className="mt-5 text-[13px] text-white/75">HR has marked today. Contact HR if this is wrong.</p>
             : step === "in" ? <p className="mt-5 text-[13px] text-white/75">Tap the scan button below to check in.</p>
-            : step === "out" && vs === "open" ? <p className="mt-5 rounded-xl bg-white/15 px-3 py-2 text-[13px] font-medium text-white">Verification is open now until {t12(vw!.end)}. Tap the scan button below to verify.</p>
+            : step === "out" && vs === "open" ? <p className="mt-5 rounded-xl bg-white/15 px-3 py-2 text-[13px] font-medium text-white">Verification is open now until {t12(vw!.end)}. Tap the scan button below to verify{settings?.mid_missed_rule === "half_day" ? " (missing it counts as a half day)" : settings?.mid_missed_rule === "absent" ? " (missing it counts as absent)" : ""}.</p>
             : step === "out" && vs === "upcoming" ? <p className="mt-5 text-[13px] text-white/75">Scan again to verify between {t12(vw!.start)} and {t12(vw!.end)}, and when you leave.</p>
             : step === "out" ? <p className="mt-5 text-[13px] text-white/75">Tap the scan button below when you leave.</p>
             : <p className="mt-5 text-[13px] text-white/75">See you tomorrow.</p>}
@@ -147,7 +147,7 @@ function Today({ me }: { me: Employee }) {
         <div className="card flex flex-col items-center justify-center rounded-[22px] p-4 text-center"><div className="flex items-center gap-1.5 text-[12px] text-ink-3"><LogOut className="size-3.5" />Check-out</div><div className="num mt-1 font-display text-[22px] font-medium">{t12(row?.check_out ?? null)}</div>{row?.status === "half_day" && <div className="mt-1.5"><Badge tone="warn">Half day</Badge></div>}</div>
         {vw && <div className="card col-span-2 flex items-center justify-between rounded-[22px] px-4 py-3">
           <div className="flex items-center gap-2 text-[13px] text-ink-3"><ShieldCheck className="size-4" />Mid-shift verification · {t12(vw.start)}–{t12(vw.end)}</div>
-          <div className="text-[14px] font-medium">{row?.mid_at ? <span className="text-ok">Verified {t12(row.mid_at)}</span> : vs === "missed" ? <span className="text-bad">Missed</span> : vs === "open" ? <span className="text-wine-700">Open now</span> : "—"}</div>
+          <div className="text-[14px] font-medium">{row?.mid_at ? <span className="text-ok">Verified {t12(row.mid_at)}</span> : vs === "missed" ? <span className="text-bad">{settings?.mid_missed_rule === "half_day" ? "Missed · half day" : settings?.mid_missed_rule === "absent" ? "Missed · absent" : "Missed"}</span> : vs === "open" ? <span className="text-wine-700">Open now</span> : "—"}</div>
         </div>}
       </section>
     </div>

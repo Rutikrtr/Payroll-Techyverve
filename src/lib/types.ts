@@ -50,6 +50,7 @@ export interface FirmSettings {
   shifts?: Shift[] | null;
   /** mid-shift verification (feature "mid_verify"): time for the firm, and how many minutes the window stays open */
   mid_check_time?: string | null; mid_check_window?: number | null; mid_check_since?: string | null;
+  /** missed verification in payroll: only record it, half day, or absent */ mid_missed_rule?: "none" | "half_day" | "absent";
   leave_policy?: LeavePolicy | null;
   travel_slabs?: TravelSlab[] | null;
   tds_enabled: boolean; tds_rate: number;
