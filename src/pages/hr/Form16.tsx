@@ -4,7 +4,7 @@ import { Printer } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import { useAuth } from "../../lib/auth";
 import { Button, Skeleton } from "../../components/ui";
-import { Banner } from "../../components/Letterhead";
+import { Banner, useWideLogo } from "../../components/Letterhead";
 import { amountInWords, money } from "../../lib/format";
 import { fyLabel, fyMonths, ptOf, tdsOf, wagesOf } from "../../lib/exports";
 import type { Payslip } from "../../lib/types";
@@ -42,6 +42,7 @@ export default function Form16() {
     return [...map.values()].sort((a, b) => a.e.emp_code.localeCompare(b.e.emp_code));
   }, [slips, fy]);
 
+  const wide = useWideLogo(firm?.logo_url);
   if (!slips || !firm) return <div className="p-10"><Skeleton className="mx-auto h-[600px] max-w-[800px]" /></div>;
 
   return (
@@ -61,7 +62,7 @@ export default function Form16() {
         return (
           <section key={e.emp_code} className="mx-auto mb-6 max-w-[820px] break-after-page bg-white p-8 text-[13px] text-[#1a1216] shadow-card print:mb-0 print:shadow-none">
             <div className="text-center">
-              {firm.logo_url && <Banner src={firm.logo_url} height={60} className="mx-auto mb-3" />}
+              {(wide || firm.logo_url) && <Banner src={wide || firm.logo_url!} height={60} className="mx-auto mb-3" />}
               <div className="text-[16px] font-bold">FORM NO. 16 — PART B (Annexure)</div>
               <div className="text-[12px]">Details of salary paid and tax deducted · {fyLabel(fy)} · Assessment Year {fy + 1}-{String((fy + 2) % 100).padStart(2, "0")}</div>
             </div>
