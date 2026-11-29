@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { Printer } from "lucide-react";
 import { supabase } from "../../lib/supabase";
@@ -14,6 +14,7 @@ export default function SlipPrint() {
   const { firm } = useAuth();
   const { settings } = useSettings();
   const [slips, setSlips] = useState<Slip[] | null>(null);
+  const printed = useRef(false);
 
   useEffect(() => {
     (async () => {
@@ -31,9 +32,9 @@ export default function SlipPrint() {
   useEffect(() => {
     if (slips?.length && settings) {
       document.title = slips.length === 1 ? `Payslip-${slips[0].snapshot.employee.emp_code}-${slips[0].month.slice(0, 7)}` : `Payslips-${slips[0].month.slice(0, 7)}`;
-      if (params.get("view")) return; // "View" opens without the print dialog
-      const t = setTimeout(() => window.print(), 400);
-      return () => clearTimeout(t);
+      if (params.get("view") || printed.current) return; // "View" opens without the print dialog; print only once
+      printed.current = true;
+      setTimeout(() => window.print(), 400);
     }
   }, [slips, settings, params]);
 

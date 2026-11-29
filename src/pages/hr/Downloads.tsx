@@ -6,7 +6,7 @@ import { useSettings } from "../../lib/hooks";
 import { hasFeature } from "../../lib/features";
 import { Badge, Button, IconButton, Modal, PageHeader, Skeleton, useToast } from "../../components/ui";
 import { firstOfMonth, money, monthLabel, parseYmd, ymd } from "../../lib/format";
-import { buildRegister, downloadRegisterXlsx, registerXlsxBytes } from "../../lib/register";
+import { buildRegister, downloadRegisterXlsx } from "../../lib/register";
 import { buildEcr, buildSheet, currentFy, esiOf, tdsOf, downloadBankFile, downloadBlob, downloadEsi, downloadTdsRegister, fyLabel, fyMonths } from "../../lib/exports";
 import { isStaleChunkError, reloadForNewVersion } from "../../lib/staleChunk";
 import type { Payslip, PayrollRun, SlipTemplate } from "../../lib/types";
@@ -28,6 +28,8 @@ export default function Downloads() {
   const [fy, setFy] = useState(currentFy());
   const [busy, setBusy] = useState("");
   const [miHead, setMiHead] = useState("");
+  const [bw, setBw] = useState("");
+  useEffect(() => { if (!bw && branches[0]) setBw(branches[0].name); }, [branches, bw]);
 
   useEffect(() => {
     (async () => {
@@ -68,26 +70,11 @@ export default function Downloads() {
     } finally { setBusy(""); }
   }
 
-  const register = () => go("reg", async () => {
-    const reg = buildRegister(slips, firm!, month, settings?.custom_components ?? [], (id) => branchOf.get(id) ?? "", branch || null);
+  const register = (b: string) => go(b === branch ? "reg" : "regb", async () => {
+    const reg = buildRegister(slips, firm!, month, settings?.custom_components ?? [], (id) => branchOf.get(id) ?? "", b || null);
     if (!reg.rows.length) return toast("error", "No payslips for that selection.");
-    await downloadRegisterXlsx(reg, `Salary-Register-${tag}.xlsx`);
+    await downloadRegisterXlsx(reg, `Salary-Register-${firm?.code ?? "firm"}-${month.slice(0, 7)}${b ? `-${b.replace(/[^A-Za-z0-9]+/g, "-")}` : ""}.xlsx`);
     toast("ok", `Salary register downloaded (${reg.rows.length} employees)`);
-  });
-  /** One salary-register Excel per branch, packed in a single zip. */
-  const branchZip = () => go("zip", async () => {
-    const JSZip = (await import("jszip")).default;
-    const zip = new JSZip();
-    let files = 0;
-    for (const b of branches) {
-      const reg = buildRegister(slips, firm!, month, settings?.custom_components ?? [], (id) => branchOf.get(id) ?? "", b.name);
-      if (!reg.rows.length) continue;
-      zip.file(`Salary-Register-${month.slice(0, 7)}-${b.name.replace(/[^A-Za-z0-9]+/g, "-")}.xlsx`, await registerXlsxBytes(reg));
-      files++;
-    }
-    if (!files) return toast("error", "No payslips this month.");
-    downloadBlob(await zip.generateAsync({ type: "blob" }), "application/zip", `Salary-Registers-by-branch-${firm?.code}-${month.slice(0, 7)}.zip`);
-    toast("ok", `Downloaded ${files} branch files in one zip`);
   });
   const bank = () => go("bank", async () => {
     const r = await downloadBankFile(picked, `Salary ${monthLabel(month)}`, `Bank-Transfer-${tag}.xlsx`);
@@ -185,20 +172,17 @@ export default function Downloads() {
       {run === undefined ? <Skeleton className="h-72" /> : (
         <div className="grid gap-4 lg:grid-cols-2">
           <Group title="Salary">
-            <Row icon={<Table2 />} title="Salary sheet" format="PDF" desc="Branch-wise, all pay heads, totals">
-              {V(() => pdf(`/app/sheet/${month}${q}`))}{D("PDF", () => pdf(`/app/sheet/${month}${q}${q ? "&" : "?"}print=1`))}
+            <Row icon={<Table2 />} title="Salary sheet" format="PDF/Excel" desc={branch ? `${branch} only` : "All branches together, with branch totals"}>
+              {V(() => pdf(`/app/sheet/${month}${q}`))}{D("PDF", () => pdf(`/app/sheet/${month}${q}${q ? "&" : "?"}print=1`))}{D("Excel", () => register(branch), "reg")}
             </Row>
-            {branches.length > 1 && !branch && (<>
-              <Row icon={<Table2 />} title="Branch-wise salary sheets" format="PDF" desc="Every branch on its own page with its own total">
-                {V(() => pdf(`/app/sheet/${month}?split=1`))}{D("PDF", () => pdf(`/app/sheet/${month}?split=1&print=1`))}
+            {branches.length > 1 && (
+              <Row icon={<Table2 />} title="Branch sheet" format="PDF/Excel" desc="One branch, its own file"
+                extra={<select aria-label="Branch for the branch-wise sheet" className="input h-7 w-auto py-0 text-[12px]" value={bw} onChange={(e) => setBw(e.target.value)}>
+                  {branches.map((b) => <option key={b.id} value={b.name}>{b.name}</option>)}
+                </select>}>
+                {V(() => pdf(`/app/sheet/${month}?branch=${encodeURIComponent(bw)}`))}{D("PDF", () => pdf(`/app/sheet/${month}?branch=${encodeURIComponent(bw)}&print=1`))}{D("Excel", () => register(bw), "regb")}
               </Row>
-              <Row icon={<FileSpreadsheet />} title="Branch-wise files" format="ZIP · Excel" desc="A separate salary register file for each branch">
-                {V(() => pdf(`/app/sheet/${month}?split=1`))}{D("ZIP", branchZip, "zip")}
-              </Row>
-            </>)}
-            <Row icon={<FileSpreadsheet />} title="Salary register" format="Excel" desc="Same sheet as Excel">
-              {V(() => pdf(`/app/sheet/${month}${q}`))}{D("Excel", register, "reg")}
-            </Row>
+            )}
             <Row icon={<FileText />} title="Payslips" format="PDF" desc="One per page"
               extra={<select aria-label="Payslip design" className="input h-7 w-auto py-0 text-[12px]" value={template} onChange={(e) => setTpl(e.target.value as SlipTemplate)}>
                 <option value="classic">Classic</option><option value="modern">Modern</option><option value="compact">Compact</option>
@@ -266,7 +250,7 @@ function Row({ icon, title, format, desc, extra, children }: { icon: ReactNode; 
     <div className="flex flex-wrap items-center gap-3 px-4 py-3 transition-colors hover:bg-canvas/60">
       <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-wine-50 text-wine-700 [&>svg]:size-4">{icon}</div>
       <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-1.5"><span className="truncate text-[14px] font-medium">{title}</span><span className="rounded bg-ink/[.06] px-1.5 py-px text-[10px] font-medium text-ink-3">{format}</span></div>
+        <div className="flex items-center gap-1.5"><span className="truncate text-[14px] font-medium">{title}</span><span className="shrink-0 whitespace-nowrap rounded bg-ink/[.06] px-1.5 py-px text-[10px] font-medium text-ink-3">{format}</span></div>
         <div className="truncate text-[12px] text-ink-3">{desc}</div>
         {extra && <div className="mt-1.5">{extra}</div>}
       </div>

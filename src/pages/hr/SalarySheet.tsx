@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { Printer } from "lucide-react";
 import { supabase } from "../../lib/supabase";
@@ -78,7 +78,14 @@ export default function SalarySheet() {
       .map((g) => ({ ...g, rows: g.rows.sort((a, b) => a.empCode.localeCompare(b.empCode, undefined, { numeric: true })) }));
   }, [reg, emp, slips]);
 
-  useEffect(() => { if (params.get("print") && groups.length) setTimeout(() => window.print(), 400); }, [groups, params]);
+  // Open the save-as-PDF dialog once, after all data has loaded.
+  const printed = useRef(false);
+  useEffect(() => {
+    if (!params.get("print") || printed.current || !groups.length || !settings) return;
+    printed.current = true;
+    document.title = `Salary-Sheet-${month.slice(0, 7)}${branchOnly ? `-${branchOnly}` : ""}`;
+    setTimeout(() => window.print(), 500);
+  }, [groups, params, settings, month, branchOnly]);
 
   if (!reg || !firm) return <div className="p-10"><Skeleton className="h-[500px]" /></div>;
   const fixed = reg.columns.filter((c) => c.group === "fixed"), variable = reg.columns.filter((c) => c.group === "variable"), deds = reg.columns.filter((c) => c.group === "deduction");
