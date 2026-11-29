@@ -4,27 +4,14 @@ import { supabase } from "../../lib/supabase";
 import { useAuth } from "../../lib/auth";
 import { useSettings } from "../../lib/hooks";
 import { hasFeature } from "../../lib/features";
-import { Badge, Button, IconButton, PageHeader, Skeleton, useToast } from "../../components/ui";
-import { firstOfMonth, monthLabel, parseYmd, ymd } from "../../lib/format";
+import { Badge, Button, IconButton, Modal, PageHeader, Skeleton, useToast } from "../../components/ui";
+import { firstOfMonth, money, monthLabel, parseYmd, ymd } from "../../lib/format";
 import { buildRegister, downloadRegisterXlsx } from "../../lib/register";
-import { buildEcr, buildSheet, currentFy, downloadBankFile, downloadBlob, downloadEsi, downloadTdsRegister, fyLabel, fyMonths } from "../../lib/exports";
+import { buildEcr, buildSheet, currentFy, esiOf, tdsOf, downloadBankFile, downloadBlob, downloadEsi, downloadTdsRegister, fyLabel, fyMonths } from "../../lib/exports";
 import { isStaleChunkError, reloadForNewVersion } from "../../lib/staleChunk";
 import type { Payslip, PayrollRun, SlipTemplate } from "../../lib/types";
 
 const shift = (m: string, n: number) => { const d = parseYmd(m); return ymd(new Date(d.getFullYear(), d.getMonth() + n, 1)); };
-
-function Report({ icon, title, desc, format, children }: { icon: ReactNode; title: string; desc: string; format: string; children: ReactNode }) {
-  return (
-    <div className="card flex flex-col gap-4 p-5 sm:flex-row sm:items-center">
-      <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-wine-50 text-wine-700">{icon}</div>
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-2"><h3 className="text-[15px] font-medium">{title}</h3><Badge>{format}</Badge></div>
-        <p className="mt-0.5 text-[13px] text-ink-3">{desc}</p>
-      </div>
-      <div className="flex shrink-0 flex-wrap gap-2">{children}</div>
-    </div>
-  );
-}
 
 /** Every file the firm can view or download, by month: salary sheet, register, payslips, bank, PF/ESI, TDS. */
 export default function Downloads() {
@@ -124,90 +111,133 @@ export default function Downloads() {
     toast("ok", `Monthly inputs downloaded (${list.length} rows)`);
   });
 
+  // ---- "View" previews (a quick table in a popup) ----
+  const [view, setView] = useState<{ title: string; cols: string[]; rows: (string | number)[][]; text?: string } | null>(null);
+  const viewBank = () => setView({ title: `Bank transfer · ${monthLabel(month)}`, cols: ["Code", "Name", "Account", "IFSC", "Net pay"],
+    rows: picked.map((s) => [s.snapshot.employee.emp_code, s.snapshot.employee.full_name, s.snapshot.employee.bank_account ?? "—", s.snapshot.employee.ifsc ?? "—", money(Number(s.net_pay))]) });
+  const viewEcr = () => { const r = buildEcr(picked, Number(settings?.pf_rate) || 12); setView({ title: `PF ECR · ${monthLabel(month)}`, cols: [], rows: [], text: r.count ? r.text : `No ECR lines. ${r.skipped.length ? `${r.skipped.length} employees with PF have no 12-digit UAN.` : "No PF deducted."}` }); };
+  const viewEsi = () => setView({ title: `ESI · ${monthLabel(month)}`, cols: ["Code", "Name", "IP number", "Days", "Gross", "ESI"],
+    rows: picked.filter((s) => esiOf(s) > 0).map((s) => [s.snapshot.employee.emp_code, s.snapshot.employee.full_name, s.snapshot.employee.esi_number ?? "—", s.snapshot.attendance.paid_days, money(Number(s.gross)), money(esiOf(s))]) });
+  const viewInputs = () => go("vmi", async () => {
+    const [{ data: rows }, { data: emps }] = await Promise.all([
+      supabase.from("monthly_inputs").select("employee_id, head_id, amount, meta").eq("month", month),
+      supabase.from("employees").select("id, emp_code, full_name"),
+    ]);
+    const heads = new Map((settings?.custom_components ?? []).map((c) => [c.id, c.name]));
+    const who = new Map((emps ?? []).map((e) => [e.id, e]));
+    setView({ title: `Monthly inputs · ${monthLabel(month)}`, cols: ["Code", "Name", "Head", "Days", "KM", "Rate", "Amount"],
+      rows: (rows ?? []).filter((r) => !branch || branchOf.get(r.employee_id) === branch)
+        .map((r) => { const e = who.get(r.employee_id); const m = (r.meta ?? {}) as Record<string, unknown>; return [e?.emp_code ?? "", e?.full_name ?? "", heads.get(r.head_id) ?? r.head_id, Number(m.days ?? 0) || "", Number(m.km ?? 0) || "", Number(m.rate ?? 0) || "", money(Number(r.amount))]; })
+        .sort((a, b) => String(a[0]).localeCompare(String(b[0]), undefined, { numeric: true })) });
+  });
+  const viewTds = () => go("vtds", async () => {
+    const { data } = await supabase.from("payslips").select("employee_id, snapshot, gross, payroll_runs!inner(status)").in("month", fyMonths(fy)).eq("payroll_runs.status", "finalized");
+    const by = new Map<string, { code: string; name: string; gross: number; tds: number }>();
+    for (const s of (data ?? []) as unknown as Payslip[]) { const e = by.get(s.employee_id) ?? { code: s.snapshot.employee.emp_code, name: s.snapshot.employee.full_name, gross: 0, tds: 0 }; e.gross += Number(s.gross); e.tds += tdsOf(s); by.set(s.employee_id, e); }
+    setView({ title: `TDS · ${fyLabel(fy)}`, cols: ["Code", "Name", "Gross paid", "TDS"], rows: [...by.values()].sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true })).map((e) => [e.code, e.name, money(e.gross), money(e.tds)]) });
+  });
+
   const pdf = (path: string) => window.open(path, "_blank");
   const slipUrl = (print?: boolean) => `/app/slips/${run?.id}?template=${template}${branch ? `&branch=${encodeURIComponent(branch)}` : ""}${print ? "" : "&view=1"}`;
 
+  const V = (onClick: () => void, key?: string, disabled = none) => <Button size="sm" variant="secondary" icon={<Eye className="size-3.5" />} disabled={disabled} loading={!!key && busy === key} onClick={onClick}>View</Button>;
+  const D = (label: string, onClick: () => void, key?: string, disabled = none) => <Button size="sm" icon={<Download className="size-3.5" />} disabled={disabled} loading={!!key && busy === key} onClick={onClick}>{label}</Button>;
+
   return (
     <>
-      <PageHeader title="Downloads" subtitle="View or download every report: salary sheet, payslips, bank file, PF/ESI and TDS."
+      <PageHeader title="Downloads" subtitle="View or download every report for the month."
         actions={<>
           <div className="flex items-center rounded-lg bg-white ring-1 ring-line">
             <IconButton label="Previous month" onClick={() => setMonth(shift(month, -1))}><ChevronLeft className="size-4" /></IconButton>
-            <span className="min-w-[132px] text-center font-medium">{monthLabel(month)}</span>
+            <span className="min-w-[124px] text-center text-[14px] font-medium">{monthLabel(month)}</span>
             <IconButton label="Next month" onClick={() => setMonth(shift(month, 1))} disabled={month >= firstOfMonth()}><ChevronRight className="size-4" /></IconButton>
           </div>
           {branches.length > 1 && (
-            <select aria-label="Branch" className="input h-10 w-auto" value={branch} onChange={(e) => setBranch(e.target.value)}>
+            <select aria-label="Branch" className="input h-9 w-auto" value={branch} onChange={(e) => setBranch(e.target.value)}>
               <option value="">All branches</option>{branches.map((b) => <option key={b.id} value={b.name}>{b.name}</option>)}
             </select>
           )}
+          {run !== undefined && <Badge dot tone={!run ? "neutral" : run.status === "finalized" ? "ok" : "warn"}>{!run ? "No payroll yet" : run.status === "finalized" ? `Finalized · ${picked.length} employees` : `Draft · ${picked.length} employees`}</Badge>}
         </>} />
 
       {run === undefined ? <Skeleton className="h-72" /> : (
-        <>
-          <div className={`mb-4 flex items-center gap-2 rounded-xl px-4 py-3 text-[13px] ring-1 ${!run ? "bg-amber-50 text-amber-800 ring-amber-200" : run.status === "finalized" ? "bg-emerald-50 text-emerald-800 ring-emerald-200" : "bg-amber-50 text-amber-800 ring-amber-200"}`}>
-            {!run ? `Payroll for ${monthLabel(month)} hasn't been run yet. Run it on Payroll & Slips; files appear here.`
-              : run.status === "finalized" ? `${monthLabel(month)} payroll is finalized · ${picked.length} employees${branch ? ` in ${branch}` : ""}.`
-              : `${monthLabel(month)} payroll is a draft. Finalize it on Payroll & Slips before sending files to the bank or PF.`}
-          </div>
-
-          <h2 className="eyebrow mb-2">Salary</h2>
-          <div className="space-y-3">
-            <Report icon={<Table2 className="size-5" />} title="Monthly salary sheet" format="PDF"
-              desc="The full pagar patrak: branch-wise rows with every pay head, branch totals and grand total, landscape A4.">
-              <Button variant="secondary" icon={<Eye className="size-4" />} disabled={none} onClick={() => pdf(`/app/sheet/${month}${q}`)}>View</Button>
-              <Button icon={<Download className="size-4" />} disabled={none} onClick={() => pdf(`/app/sheet/${month}${q}${q ? "&" : "?"}print=1`)}>Download PDF</Button>
-            </Report>
-            <Report icon={<FileSpreadsheet className="size-5" />} title="Salary register" format="Excel"
-              desc="Same sheet as an Excel file, one row per employee with a total row.">
-              <Button variant="secondary" icon={<Eye className="size-4" />} disabled={none} onClick={() => pdf(`/app/sheet/${month}${q}`)}>View</Button>
-              <Button icon={<Download className="size-4" />} disabled={none} loading={busy === "reg"} onClick={register}>Download Excel</Button>
-            </Report>
-            <Report icon={<FileText className="size-5" />} title="Payslips" format="PDF"
-              desc="All payslips for the month, one per page. Pick the design, then view or save as PDF.">
-              <select aria-label="Payslip design" className="input h-10 w-auto" value={template} onChange={(e) => setTpl(e.target.value as SlipTemplate)}>
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Group title="Salary">
+            <Row icon={<Table2 />} title="Salary sheet" format="PDF" desc="Branch-wise, all pay heads, totals">
+              {V(() => pdf(`/app/sheet/${month}${q}`))}{D("PDF", () => pdf(`/app/sheet/${month}${q}${q ? "&" : "?"}print=1`))}
+            </Row>
+            <Row icon={<FileSpreadsheet />} title="Salary register" format="Excel" desc="Same sheet as Excel">
+              {V(() => pdf(`/app/sheet/${month}${q}`))}{D("Excel", register, "reg")}
+            </Row>
+            <Row icon={<FileText />} title="Payslips" format="PDF" desc="One per page"
+              extra={<select aria-label="Payslip design" className="input h-7 w-auto py-0 text-[12px]" value={template} onChange={(e) => setTpl(e.target.value as SlipTemplate)}>
                 <option value="classic">Classic</option><option value="modern">Modern</option><option value="compact">Compact</option>
-              </select>
-              <Button variant="secondary" icon={<Eye className="size-4" />} disabled={none} onClick={() => pdf(slipUrl())}>View</Button>
-              <Button icon={<Printer className="size-4" />} disabled={none} onClick={() => pdf(slipUrl(true))}>Download PDF</Button>
-            </Report>
-            <Report icon={<ReceiptIndianRupee className="size-5" />} title="Monthly inputs" format="Excel"
-              desc="Cashier, travel and other monthly amounts entered for this month, with days, km and rate.">
-              <Button icon={<Download className="size-4" />} loading={busy === "mi"} onClick={allowances}>Download Excel</Button>
-            </Report>
-          </div>
+              </select>}>
+              {V(() => pdf(slipUrl()))}{D("PDF", () => pdf(slipUrl(true)))}
+            </Row>
+            <Row icon={<ReceiptIndianRupee />} title="Monthly inputs" format="Excel" desc="Cashier, travel, other monthly amounts">
+              {V(viewInputs, "vmi", false)}{D("Excel", allowances, "mi", false)}
+            </Row>
+          </Group>
 
-          <h2 className="eyebrow mb-2 mt-6">Bank & government</h2>
-          <div className="space-y-3">
-            <Report icon={<Landmark className="size-5" />} title="Bank transfer file" format="Excel"
-              desc="Account number, IFSC and net pay for bulk salary upload. Missing accounts are marked red.">
-              <Button icon={<Download className="size-4" />} disabled={none} loading={busy === "bank"} onClick={bank}>Download</Button>
-            </Report>
+          <Group title="Bank & government">
+            <Row icon={<Landmark />} title="Bank transfer" format="Excel" desc="Account, IFSC, net pay">
+              {V(viewBank)}{D("Excel", bank, "bank")}
+            </Row>
             {hasFeature(firm, "statutory") && <>
-              <Report icon={<ShieldCheck className="size-5" />} title="PF ECR" format="Text"
-                desc="EPFO ECR file to upload on the unified portal. Needs each employee's 12-digit UAN.">
-                <Button icon={<Download className="size-4" />} disabled={none} loading={busy === "ecr"} onClick={ecr}>Download</Button>
-              </Report>
-              <Report icon={<ShieldCheck className="size-5" />} title="ESI contribution" format="Excel"
-                desc="Monthly ESIC contribution sheet with IP numbers and wages.">
-                <Button icon={<Download className="size-4" />} disabled={none} loading={busy === "esi"} onClick={esi}>Download</Button>
-              </Report>
+              <Row icon={<ShieldCheck />} title="PF ECR" format="Text" desc="EPFO upload file (needs UAN)">
+                {V(viewEcr)}{D("TXT", ecr, "ecr")}
+              </Row>
+              <Row icon={<ShieldCheck />} title="ESI contribution" format="Excel" desc="ESIC monthly sheet">
+                {V(viewEsi)}{D("Excel", esi, "esi")}
+              </Row>
             </>}
-          </div>
-
-          {hasFeature(firm, "tds") && <>
-            <h2 className="eyebrow mb-2 mt-6">Yearly</h2>
-            <Report icon={<ScrollText className="size-5" />} title="TDS register & Form 16" format="Excel · PDF"
-              desc="From finalized payroll of the financial year. Form 16 Part A comes from TRACES.">
-              <select aria-label="Financial year" className="input h-10 w-auto" value={fy} onChange={(e) => setFy(Number(e.target.value))}>
-                {[0, 1, 2, 3].map((i) => { const y = currentFy() - i; return <option key={y} value={y}>{fyLabel(y)}</option>; })}
-              </select>
-              <Button variant="secondary" icon={<Download className="size-4" />} loading={busy === "tds"} onClick={tds}>TDS register</Button>
-              <Button icon={<Eye className="size-4" />} onClick={() => pdf(`/app/form16/${fy}`)}>Form 16</Button>
-            </Report>
-          </>}
-        </>
+            {hasFeature(firm, "tds") && (
+              <Row icon={<ScrollText />} title="TDS" format="Excel" desc="Yearly TDS and Form 16"
+                extra={<select aria-label="Financial year" className="input h-7 w-auto py-0 text-[12px]" value={fy} onChange={(e) => setFy(Number(e.target.value))}>
+                  {[0, 1, 2, 3].map((i) => { const y = currentFy() - i; return <option key={y} value={y}>{fyLabel(y)}</option>; })}
+                </select>}>
+                {V(viewTds, "vtds", false)}{D("Excel", tds, "tds", false)}
+                <Button size="sm" variant="secondary" icon={<Printer className="size-3.5" />} onClick={() => pdf(`/app/form16/${fy}`)}>Form 16</Button>
+              </Row>
+            )}
+          </Group>
+        </div>
       )}
+
+      <Modal open={!!view} onClose={() => setView(null)} wide title={view?.title ?? ""} description={view && !view.text ? `${view.rows.length} rows` : undefined}
+        footer={<Button variant="secondary" onClick={() => setView(null)}>Close</Button>}>
+        {view?.text != null ? <pre className="max-h-[60vh] overflow-auto whitespace-pre-wrap rounded-lg bg-canvas p-3 font-mono text-[12px]">{view.text}</pre>
+          : view && (view.rows.length ? (
+            <div className="overflow-x-auto"><table className="w-full text-[13px]">
+              <thead><tr>{view.cols.map((c) => <th key={c} className="th">{c}</th>)}</tr></thead>
+              <tbody>{view.rows.map((r, i) => <tr key={i}>{r.map((v, j) => <td key={j} className="td num">{v}</td>)}</tr>)}</tbody>
+            </table></div>
+          ) : <p className="py-6 text-center text-ink-3">Nothing to show for this selection.</p>)}
+      </Modal>
     </>
+  );
+}
+
+function Group({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="card overflow-hidden">
+      <h2 className="eyebrow border-b border-line px-4 py-2.5">{title}</h2>
+      <div className="divide-y divide-line">{children}</div>
+    </section>
+  );
+}
+
+function Row({ icon, title, format, desc, extra, children }: { icon: ReactNode; title: string; format: string; desc: string; extra?: ReactNode; children: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-center gap-3 px-4 py-3 transition-colors hover:bg-canvas/60">
+      <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-wine-50 text-wine-700 [&>svg]:size-4">{icon}</div>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-1.5"><span className="truncate text-[14px] font-medium">{title}</span><span className="rounded bg-ink/[.06] px-1.5 py-px text-[10px] font-medium text-ink-3">{format}</span></div>
+        <div className="truncate text-[12px] text-ink-3">{desc}</div>
+        {extra && <div className="mt-1.5">{extra}</div>}
+      </div>
+      <div className="flex shrink-0 items-center gap-1.5">{children}</div>
+    </div>
   );
 }
