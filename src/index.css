@@ -103,3 +103,10 @@ html[data-theme="dark"] .th { background-color: #1f1d1e; }
 @media (max-width: 639px) { .modal-foot > * { flex: 1 1 0; } }
 /* Touch screens: small icon and compact buttons get a 44px tap area. */
 @media (pointer: coarse) { .tap { min-width: 44px; min-height: 44px; } }
+
+/* Installed desktop app: the burgundy sidebar runs up into the title bar; the window buttons sit over the page. */
+.wco-bar { display: none; }
+@media (display-mode: window-controls-overlay) {
+  .wco-bar { display: flex; position: sticky; top: 0; z-index: 30; height: env(titlebar-area-height, 32px); align-items: center; padding-left: 16px;
+    background: rgb(var(--canvas) / .85); backdrop-filter: blur(8px); -webkit-app-region: drag; app-region: drag; font-size: 12px; color: rgb(var(--ink-3)); }
+}

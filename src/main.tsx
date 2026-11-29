@@ -1,5 +1,10 @@
 import React, { lazy, Suspense } from "react";
 import ReactDOM from "react-dom/client";
+
+// Installed desktop app with the title bar hidden: tint the window buttons' strip like the page, not wine.
+const wco = window.matchMedia?.("(display-mode: window-controls-overlay)");
+const tintTitleBar = () => { if (wco?.matches) document.querySelector('meta[name="theme-color"]')?.setAttribute("content", "#f7f6f4"); };
+tintTitleBar(); wco?.addEventListener?.("change", tintTitleBar);
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Loader2 } from "lucide-react";
 import "./index.css";

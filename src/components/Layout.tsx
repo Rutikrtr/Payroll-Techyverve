@@ -172,6 +172,7 @@ export default function Layout() {
         </div>
       )}
       <div className={cx("transition-[padding] duration-200", collapsed ? "lg:pl-[72px]" : "lg:pl-64")}>
+        <div className="wco-bar no-print" aria-hidden>Payverve</div>
         <header className="no-print sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-line bg-canvas/75 px-4 backdrop-blur-md lg:hidden">
           <IconButton label="Open menu" onClick={() => setOpen(true)}><Menu className="size-5" /></IconButton>
           <Logo />
