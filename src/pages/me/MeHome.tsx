@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { warmLocation } from "../../lib/location";
 import { useSearchParams } from "react-router-dom";
-import { ChevronLeft, ChevronRight, FileText, LogIn, LogOut, Minus, Plus, Printer } from "lucide-react";
+import { ChevronLeft, ChevronRight, FileText, LogIn, LogOut, Minus, Plus, Printer, ShieldCheck } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import { useAuth } from "../../lib/auth";
 import { useTheme } from "../../lib/theme";
@@ -17,6 +17,7 @@ import { Badge, Button, cx, Empty, Skeleton, Tabs } from "../../components/ui";
 import { STATUS, useSettings } from "../../lib/hooks";
 import { dayKind } from "../../lib/payroll";
 import { daysInMonth, firstOfMonth, money, monthLabel, parseYmd, today, ymd } from "../../lib/format";
+import { verifyState, verifyWindow } from "../../lib/verify";
 import type { Attendance, Employee, Holiday, Payslip as Slip } from "../../lib/types";
 
 type Tab = "today" | "attendance" | "holidays" | "payslips" | "requests";
@@ -77,6 +78,7 @@ const hms = (s: number) => { s = Math.max(0, Math.floor(s)); return [Math.floor(
 /** Today: live work timer from check-in until check-out, with the scan button. */
 function Today({ me }: { me: Employee }) {
   const { settings } = useSettings();
+  const { firm } = useAuth();
   const [row, setRow] = useState<Attendance | null | undefined>(undefined);
   const [now, setNow] = useState(nowSecs);
   useEffect(() => {
@@ -97,6 +99,9 @@ function Today({ me }: { me: Employee }) {
   const goal = Math.max(1, Number(settings?.standard_hours || 8)) * 3600;
   const pct = Math.max(0, Math.min(100, Math.round((worked / goal) * 100)));
   const [hh, mm, ss] = hms(worked);
+  const vw = verifyWindow(settings, firm, me);
+  const nowHHMM = (() => { const d = new Date(); return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; })();
+  const vs = row?.check_out && !row?.mid_at ? null : verifyState(vw, row, true, nowHHMM);
 
   return (
     <div className="grid gap-[clamp(24px,3.6vh,40px)] md:grid-cols-[1.2fr_1fr] md:gap-4">
@@ -131,6 +136,8 @@ function Today({ me }: { me: Employee }) {
 
           {blocked ? <p className="mt-5 text-[13px] text-white/75">HR has marked today. Contact HR if this is wrong.</p>
             : step === "in" ? <p className="mt-5 text-[13px] text-white/75">Tap the scan button below to check in.</p>
+            : step === "out" && vs === "open" ? <p className="mt-5 rounded-xl bg-white/15 px-3 py-2 text-[13px] font-medium text-white">Verification is open now until {t12(vw!.end)}. Tap the scan button below to verify.</p>
+            : step === "out" && vs === "upcoming" ? <p className="mt-5 text-[13px] text-white/75">Scan again to verify between {t12(vw!.start)} and {t12(vw!.end)}, and when you leave.</p>
             : step === "out" ? <p className="mt-5 text-[13px] text-white/75">Tap the scan button below when you leave.</p>
             : <p className="mt-5 text-[13px] text-white/75">See you tomorrow.</p>}
         </div>
@@ -138,6 +145,10 @@ function Today({ me }: { me: Employee }) {
       <section className="grid grid-cols-2 gap-3">
         <div className="card flex flex-col items-center justify-center rounded-[22px] p-4 text-center"><div className="flex items-center gap-1.5 text-[12px] text-ink-3"><LogIn className="size-3.5" />Check-in</div><div className="num mt-1 font-display text-[22px] font-medium">{t12(row?.check_in ?? null)}</div>{row?.is_late && <div className="mt-1.5"><Badge tone="warn">Late</Badge></div>}</div>
         <div className="card flex flex-col items-center justify-center rounded-[22px] p-4 text-center"><div className="flex items-center gap-1.5 text-[12px] text-ink-3"><LogOut className="size-3.5" />Check-out</div><div className="num mt-1 font-display text-[22px] font-medium">{t12(row?.check_out ?? null)}</div>{row?.status === "half_day" && <div className="mt-1.5"><Badge tone="warn">Half day</Badge></div>}</div>
+        {vw && <div className="card col-span-2 flex items-center justify-between rounded-[22px] px-4 py-3">
+          <div className="flex items-center gap-2 text-[13px] text-ink-3"><ShieldCheck className="size-4" />Mid-shift verification · {t12(vw.start)}–{t12(vw.end)}</div>
+          <div className="text-[14px] font-medium">{row?.mid_at ? <span className="text-ok">Verified {t12(row.mid_at)}</span> : vs === "missed" ? <span className="text-bad">Missed</span> : vs === "open" ? <span className="text-wine-700">Open now</span> : "—"}</div>
+        </div>}
       </section>
     </div>
   );

@@ -1,3 +1,5 @@
+import { hasFeature } from "../../lib/features";
+import { verifyState, verifyWindow } from "../../lib/verify";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { CalendarCheck, CheckCheck, ChevronLeft, ChevronRight, MapPin, Search, Users } from "lucide-react";
@@ -50,6 +52,8 @@ function Daily() {
   // Live: QR check-ins, check-outs and approved leave appear as they happen.
   useLive(["attendance"], () => supabase.from("attendance").select("*").eq("date", date).then(({ data }) => data && setRows(new Map(data.map((a) => [a.employee_id, a])))));
 
+  const verifyOn = hasFeature(firm, "mid_verify");
+  const nowHHMM = () => { const d = new Date(); return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
   const kind = settings ? dayKind(date, settings, new Set(holidays.map((h) => h.date))) : "working";
 
   /** The employee's shift (shift-wise clients) or the firm's default shift. */
@@ -169,6 +173,7 @@ function Daily() {
           <table className="w-full min-w-[960px]">
             <thead><tr>
               <th className="th min-w-[220px]">Employee</th><th className="th">Status</th><th className="th">Check-in</th><th className="th">Check-out</th>
+              {verifyOn && <th className="th">Verified</th>}
               {settings.ot_enabled && <th className="th">OT hrs</th>}<th className="th">Scan location</th><th className="th">Note</th><th className="th w-16" />
             </tr></thead>
             <tbody>
@@ -204,12 +209,22 @@ function Daily() {
                     </td>
                     <td className="td"><input type="time" aria-label="Check-out" className="input h-9 w-[118px]" value={a?.check_out?.slice(0, 5) ?? ""}
                       disabled={!a || !["present", "half_day"].includes(a.status)} onChange={(ev) => save(e.id, { check_out: ev.target.value })} /></td>
+                    {verifyOn && (() => {
+                      const w = verifyWindow(settings, firm, e); const st = verifyState(w, a, date === today(), nowHHMM());
+                      return <td className="td whitespace-nowrap text-[13px]" title={w ? `Window ${w.start}–${w.end}` : "No verification time set"}>
+                        {st === "done" ? <span className="font-medium text-ok">{a!.mid_at!.slice(0, 5)}</span>
+                          : st === "missed" ? <Badge tone="bad">Missed</Badge>
+                          : st === "open" ? <Badge tone="wine">Open</Badge>
+                          : <span className="text-ink-4">—</span>}
+                      </td>;
+                    })()}
                     {settings.ot_enabled && <td className="td"><input type="number" min={0} step={0.5} aria-label="Overtime hours" className="input num h-9 w-20" defaultValue={a?.ot_hours ?? 0}
                       disabled={!a} onBlur={(ev) => Number(ev.target.value) !== Number(a?.ot_hours ?? 0) && save(e.id, { ot_hours: Number(ev.target.value) })} /></td>}
                     {(
                       <td className="td whitespace-nowrap text-[12px]">
                         {a?.in_lat != null ? <a className="font-medium text-wine-700 hover:underline" href={`https://www.google.com/maps?q=${a.in_lat},${a.in_lng}`} target="_blank" rel="noreferrer"><MapPin className="inline size-3" aria-hidden /> In</a> : <span className="text-ink-4">—</span>}
                         {a?.out_lat != null && <> · <a className="font-medium text-wine-700 hover:underline" href={`https://www.google.com/maps?q=${a.out_lat},${a.out_lng}`} target="_blank" rel="noreferrer"><MapPin className="inline size-3" aria-hidden /> Out</a></>}
+                        {a?.mid_lat != null && <> · <a className="font-medium text-wine-700 hover:underline" href={`https://www.google.com/maps?q=${a.mid_lat},${a.mid_lng}`} target="_blank" rel="noreferrer"><MapPin className="inline size-3" aria-hidden /> Mid</a></>}
                       </td>
                     )}
                     <td className="td"><input aria-label="Note" className="input h-9 min-w-[140px]" placeholder="—" defaultValue={a?.note ?? ""} disabled={!a}

@@ -47,6 +47,8 @@ export interface FirmSettings {
   /** Optional slabs; when present they replace the flat amount/threshold. */
   pt_slabs?: PtSlab[] | null;
   shifts?: Shift[] | null;
+  /** mid-shift verification (feature "mid_verify"): time for the firm, and how many minutes the window stays open */
+  mid_check_time?: string | null; mid_check_window?: number | null; mid_check_since?: string | null;
   leave_policy?: LeavePolicy | null;
   travel_slabs?: TravelSlab[] | null;
   tds_enabled: boolean; tds_rate: number;
@@ -81,6 +83,7 @@ export interface Attendance {
   check_in: string | null; check_out: string | null; is_late: boolean; ot_hours: number; note: string | null;
   in_lat?: number | null; in_lng?: number | null; in_acc?: number | null;
   out_lat?: number | null; out_lng?: number | null; out_acc?: number | null;
+  mid_at?: string | null; mid_lat?: number | null; mid_lng?: number | null; mid_acc?: number | null;
 }
 
 export interface Holiday { id: string; firm_id: string; date: string; name: string }
@@ -111,7 +114,7 @@ export interface Payslip {
 
 export type PtSlab = { gender: "M" | "F" | "all"; from: number; to: number | null; amount: number; /** February amount when it differs (Maharashtra: 300) */ feb?: number | null };
 
-export type Shift = { id: string; name: string; start: string; end: string; grace: number };
+export type Shift = { id: string; name: string; start: string; end: string; grace: number; /** mid-shift verification time, "15:00" */ verify?: string | null };
 
 export type LeaveRule = { mode: "monthly" | "yearly"; days: number };
 /** Paid leave per employee type. year_start: 1 = January, 4 = April (yearly quotas reset then). */

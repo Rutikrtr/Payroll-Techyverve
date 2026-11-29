@@ -1,3 +1,4 @@
+import { hasFeature } from "../../lib/features";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { CalendarDays, Plus, Save, Trash2 } from "lucide-react";
@@ -9,7 +10,7 @@ import { useSettings } from "../../lib/hooks";
 import { Loans, PayHeads } from "./PayHeadsLoans";
 import Payslip, { SAMPLE_SLIP } from "../../components/Payslip";
 import LogoUpload from "../../components/LogoUpload";
-import { dateLabel, firstOfMonth } from "../../lib/format";
+import { dateLabel, firstOfMonth, today } from "../../lib/format";
 
 type Tab = "attendance" | "deductions" | "components" | "loans" | "payslip" | "holidays";
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -84,8 +85,18 @@ export default function Settings() {
               <Field label="Late marks per half-day cut" hint="0 disables the late penalty"><input min={0} {...num("lates_per_half_day")} /></Field>
               <Field label="Minimum hours for a full day" hint="QR check-out before this counts as a half day"><input min={0} max={24} step={0.5} {...num("half_day_min_hours")} /></Field>
             </div>
+            {hasFeature(myFirm, "mid_verify") && (
+              <div className="mt-5 border-t border-line pt-4">
+                <div className="text-[14px] font-medium">Mid-shift verification</div>
+                <p className="mt-0.5 text-[13px] text-ink-3">Employees scan the branch QR once more during this window. Leave the time empty to switch it off.{myFirm?.shift_wise ? " A shift with its own time below uses that instead." : ""}</p>
+                <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                  <Field label="Verify from"><input type="time" className="input" value={(s.mid_check_time ?? "").slice(0, 5)} onChange={(e) => up({ mid_check_time: e.target.value || null, ...(e.target.value && !s.mid_check_since ? { mid_check_since: today() } : {}) })} /></Field>
+                  <Field label="Window (minutes)" hint="How long the scan stays open"><input type="number" className="input num" min={5} max={240} value={s.mid_check_window ?? 30} onChange={(e) => up({ mid_check_window: Math.min(240, Math.max(5, Number(e.target.value) || 30)) })} /></Field>
+                </div>
+              </div>
+            )}
           </Card>
-          {myFirm?.shift_wise && <Card title="Shifts" description="Give each employee a shift in Employees. Late is checked against that employee's shift start + grace."><ShiftsEditor s={s} up={up} /></Card>}
+          {myFirm?.shift_wise && <Card title="Shifts" description="Give each employee a shift in Employees. Late is checked against that employee's shift start + grace."><ShiftsEditor s={s} up={up} verifyOn={hasFeature(myFirm, "mid_verify")} /></Card>}
           <Card title="Paid leave" description="How many paid leave days each type of employee gets. Leave beyond this becomes loss of pay."><LeavePolicyEditor s={s} up={up} /></Card>
           <Card title="Unmarked days">
             <div className="grid gap-4 sm:grid-cols-2">
@@ -291,7 +302,7 @@ function PtRules({ s, up, num }: { s: FirmSettings; up: (p: Partial<FirmSettings
 }
 
 /** Shift list for shift-wise clients: name, start, end, late grace. */
-function ShiftsEditor({ s, up }: { s: FirmSettings; up: (p: Partial<FirmSettings>) => void }) {
+function ShiftsEditor({ s, up, verifyOn }: { s: FirmSettings; up: (p: Partial<FirmSettings>) => void; verifyOn?: boolean }) {
   const shifts = s.shifts ?? [];
   const set = (i: number, p: Partial<Shift>) => up({ shifts: shifts.map((x, j) => (j === i ? { ...x, ...p } : x)) });
   const add = () => up({ shifts: [...shifts, { id: crypto.randomUUID().slice(0, 8), name: shifts.length ? `Shift ${shifts.length + 1}` : "General", start: s.shift_start.slice(0, 5), end: s.shift_end.slice(0, 5), grace: s.late_grace_minutes }] });
@@ -301,13 +312,14 @@ function ShiftsEditor({ s, up }: { s: FirmSettings; up: (p: Partial<FirmSettings
       {shifts.length > 0 && (
         <div className="overflow-x-auto rounded-xl ring-1 ring-line">
           <table className="w-full text-[13px]">
-            <thead><tr><th className="th">Shift name</th><th className="th">Start</th><th className="th">End</th><th className="th">Late grace (min)</th><th className="th w-10" /></tr></thead>
+            <thead><tr><th className="th">Shift name</th><th className="th">Start</th><th className="th">End</th><th className="th">Late grace (min)</th>{verifyOn && <th className="th">Verify at</th>}<th className="th w-10" /></tr></thead>
             <tbody>{shifts.map((x, i) => (
               <tr key={x.id}>
                 <td className="td"><input className="input h-9" value={x.name} onChange={(e) => set(i, { name: e.target.value })} /></td>
                 <td className="td"><input className="input h-9" type="time" value={x.start} onChange={(e) => set(i, { start: e.target.value })} /></td>
                 <td className="td"><input className="input h-9" type="time" value={x.end} onChange={(e) => set(i, { end: e.target.value })} /></td>
                 <td className="td"><input className="input num h-9" type="number" min={0} value={x.grace} onChange={(e) => set(i, { grace: Number(e.target.value) || 0 })} /></td>
+                {verifyOn && <td className="td"><input className="input h-9" type="time" aria-label="Mid-shift verification time" value={x.verify ?? ""} onChange={(e) => set(i, { verify: e.target.value || null })} /></td>}
                 <td className="td"><IconButton label="Remove shift" onClick={() => up({ shifts: shifts.filter((_, j) => j !== i) })}><Trash2 className="size-4" /></IconButton></td>
               </tr>
             ))}</tbody>

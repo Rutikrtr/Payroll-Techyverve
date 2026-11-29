@@ -2,13 +2,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import jsQR from "jsqr";
 import { Capacitor } from "@capacitor/core";
-import { AlertCircle, ArrowLeft, Camera, CheckCircle2, Flashlight, FlashlightOff, Loader2, LogIn, LogOut, MapPin, QrCode, RotateCcw, X } from "lucide-react";
+import { AlertCircle, ArrowLeft, Camera, CheckCircle2, Flashlight, FlashlightOff, Loader2, LogIn, LogOut, MapPin, QrCode, RotateCcw, ShieldCheck, X } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import { getFix, locationPermission, locationHelp, type Fix } from "../../lib/location";
 import PortalLayout from "../../components/PortalLayout";
 import { Button } from "../../components/ui";
 
-type Result = { action: "check_in" | "check_out"; time: string; late?: boolean; hours?: number; half_day?: boolean; branch: string; distance_m: number | null };
+type Result = { action: "check_in" | "check_out" | "verify"; time: string; late?: boolean; hours?: number; half_day?: boolean; branch: string; distance_m: number | null };
 
 const t12 = (t: string) => {
   const [h, m] = t.split(":").map(Number);
@@ -97,14 +97,15 @@ export default function Scan() {
         {state === "busy" && <div className="card flex flex-col items-center p-10 text-ink-3"><Loader2 className="mb-3 size-8 animate-spin" />Recording your attendance…</div>}
         {state === "done" && result && (
           <div className="card animate-pop flex flex-col items-center p-8 text-center">
-            <div className={`mb-4 flex size-16 items-center justify-center rounded-full ${result.action === "check_in" ? "bg-emerald-50 text-ok" : "bg-indigo-50 text-iris"}`}>
-              {result.action === "check_in" ? <LogIn className="size-8" /> : <LogOut className="size-8" />}
+            <div className={`mb-4 flex size-16 items-center justify-center rounded-full ${result.action === "check_out" ? "bg-indigo-50 text-iris" : "bg-emerald-50 text-ok"}`}>
+              {result.action === "check_in" ? <LogIn className="size-8" /> : result.action === "verify" ? <ShieldCheck className="size-8" /> : <LogOut className="size-8" />}
             </div>
-            <h1 className="text-[24px] font-medium">{result.action === "check_in" ? "Checked in" : "Checked out"}</h1>
+            <h1 className="text-[24px] font-medium">{result.action === "check_in" ? "Checked in" : result.action === "verify" ? "Verified" : "Checked out"}</h1>
             <div className="num mt-1 font-display text-[40px] font-medium tracking-[-0.03em]">{t12(result.time)}</div>
             <p className="text-ink-3">{result.branch} branch</p>
             <p className="mt-2 inline-flex items-center gap-1 text-[13px] text-ok"><MapPin className="size-3.5" />{result.distance_m != null ? `Location verified · ${result.distance_m} m from branch` : "Location recorded"}</p>
             {result.late && <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-[13px] text-amber-800 ring-1 ring-amber-200">Marked late: you checked in after the grace period.</p>}
+            {result.action === "verify" && <p className="mt-3 text-[13px] text-ink-2">Mid-shift verification done. Scan again when you leave.</p>}
             {result.action === "check_out" && <p className="mt-3 text-[13px] text-ink-2">Worked {result.hours} h{result.half_day && <span className="text-warn"> · counted as half day</span>}</p>}
             <Link to="/me" className="mt-6 w-full"><Button className="w-full" icon={<CheckCircle2 className="size-4" />}>Done</Button></Link>
           </div>
