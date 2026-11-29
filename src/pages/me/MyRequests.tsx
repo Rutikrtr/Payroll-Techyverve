@@ -8,9 +8,11 @@ import { dateLabel, firstOfMonth, money, monthLabel, today } from "../../lib/for
 import { useSettings } from "../../lib/hooks";
 import { leaveRule, leaveYearStart } from "../../lib/payroll";
 import type { Employee } from "../../lib/types";
+import { ClaimApplication, LeaveApplication, leaveStage } from "../../components/Application";
 
-export type LeaveReq = { id: string; from_date: string; to_date: string; kind: "paid" | "unpaid"; half_day?: boolean; reason: string | null; status: string; hr_note: string | null; created_at: string };
-export type Claim = { id: string; claim_date: string; category: string; amount: number; note: string | null; status: string; hr_note: string | null; created_at: string };
+export type LeaveReq = { id: string; from_date: string; to_date: string; kind: "paid" | "unpaid"; half_day?: boolean; reason: string | null; status: string; hr_note: string | null; created_at: string;
+  decided_at?: string | null; decided_by_name?: string | null; branch_status?: "pending" | "approved" | "rejected" | null; branch_by_name?: string | null; branch_at?: string | null; branch_note?: string | null };
+export type Claim = { id: string; claim_date: string; category: string; amount: number; note: string | null; status: string; hr_note: string | null; created_at: string; decided_at?: string | null; decided_by_name?: string | null };
 
 export const STATUS_TONE: Record<string, Tone> = { pending: "warn", approved: "ok", paid: "ok", rejected: "bad", cancelled: "neutral" };
 export const statusLabel = (s: string) => ({ pending: "Pending", approved: "Approved", paid: "Paid", rejected: "Rejected", cancelled: "Cancelled" })[s] ?? s;
@@ -24,6 +26,7 @@ export default function MyRequests({ me }: { me: Employee }) {
   const leaveOn = hasFeature(firm, "leave"), claimsOn = hasFeature(firm, "reimbursements");
   const [leaves, setLeaves] = useState<LeaveReq[] | null>(null);
   const [claims, setClaims] = useState<Claim[] | null>(null);
+  const [openReq, setOpenReq] = useState<{ kind: "leave"; l: LeaveReq } | { kind: "claim"; c: Claim } | null>(null);
   const [leave, setLeave] = useState<{ from: string; to: string; kind: "paid" | "unpaid"; half: boolean; reason: string } | null>(null);
   const [claim, setClaim] = useState<{ date: string; category: string; amount: string; note: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -108,15 +111,15 @@ export default function MyRequests({ me }: { me: Employee }) {
           {leaves === null ? <Skeleton className="m-4 h-20" /> : leaves.length === 0 ? <p className="p-5 text-[13px] text-ink-3">No leave requests yet.</p> : (
             <ul className="divide-y divide-line">
               {leaves.map((l) => (
-                <li key={l.id} className="flex items-start justify-between gap-3 px-5 py-3">
+                <li key={l.id} role="button" tabIndex={0} onClick={() => setOpenReq({ kind: "leave", l })} onKeyDown={(e) => e.key === "Enter" && setOpenReq({ kind: "leave", l })} className="flex cursor-pointer items-start justify-between gap-3 px-5 py-3 transition-colors hover:bg-canvas/60">
                   <div className="min-w-0">
                     <div className="font-medium">{dateLabel(l.from_date)}{l.to_date !== l.from_date && ` – ${dateLabel(l.to_date)}`} <span className="text-[12px] text-ink-3">· {l.half_day ? "Half day" : `${days(l.from_date, l.to_date)} day${days(l.from_date, l.to_date) > 1 ? "s" : ""}`} · {l.kind === "paid" ? "Paid" : "Unpaid"}</span></div>
                     {l.reason && <div className="truncate text-[13px] text-ink-3">{l.reason}</div>}
-                    {l.hr_note && <div className="text-[12px] text-ink-2">HR: {l.hr_note}</div>}
+                    <div className="text-[12px] text-ink-2">{leaveStage(l)}{l.status !== "pending" && (l.decided_by_name || l.branch_by_name) ? ` · ${l.status === "rejected" && l.branch_status === "rejected" ? l.branch_by_name : l.decided_by_name}` : ""}</div>
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
                     <Badge tone={STATUS_TONE[l.status]}>{statusLabel(l.status)}</Badge>
-                    {l.status === "pending" && <button type="button" aria-label="Cancel request" className="cursor-pointer text-ink-4 hover:text-bad" onClick={() => cancel("leave_requests", l.id)}><X className="size-4" /></button>}
+                    {l.status === "pending" && <button type="button" aria-label="Cancel request" className="cursor-pointer text-ink-4 hover:text-bad" onClick={(e) => { e.stopPropagation(); cancel("leave_requests", l.id); }}><X className="size-4" /></button>}
                   </div>
                 </li>
               ))}
@@ -131,16 +134,16 @@ export default function MyRequests({ me }: { me: Employee }) {
           {claims === null ? <Skeleton className="m-4 h-20" /> : claims.length === 0 ? <p className="p-5 text-[13px] text-ink-3">No claims yet.</p> : (
             <ul className="divide-y divide-line">
               {claims.map((c) => (
-                <li key={c.id} className="flex items-start justify-between gap-3 px-5 py-3">
+                <li key={c.id} role="button" tabIndex={0} onClick={() => setOpenReq({ kind: "claim", c })} onKeyDown={(e) => e.key === "Enter" && setOpenReq({ kind: "claim", c })} className="flex cursor-pointer items-start justify-between gap-3 px-5 py-3 transition-colors hover:bg-canvas/60">
                   <div className="min-w-0">
                     <div className="font-medium">{c.category} <span className="num">· {money(Number(c.amount))}</span></div>
                     <div className="truncate text-[13px] text-ink-3">{dateLabel(c.claim_date)}{c.note ? ` · ${c.note}` : ""}</div>
                     {c.status === "paid" && <div className="text-[12px] text-ok">Paid with salary</div>}
-                    {c.hr_note && <div className="text-[12px] text-ink-2">HR: {c.hr_note}</div>}
+                    {c.decided_by_name && c.status !== "pending" && <div className="text-[12px] text-ink-2">{statusLabel(c.status)} by {c.decided_by_name}</div>}
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
                     <Badge tone={STATUS_TONE[c.status]}>{statusLabel(c.status)}</Badge>
-                    {c.status === "pending" && <button type="button" aria-label="Cancel claim" className="cursor-pointer text-ink-4 hover:text-bad" onClick={() => cancel("reimbursements", c.id)}><X className="size-4" /></button>}
+                    {c.status === "pending" && <button type="button" aria-label="Cancel claim" className="cursor-pointer text-ink-4 hover:text-bad" onClick={(e) => { e.stopPropagation(); cancel("reimbursements", c.id); }}><X className="size-4" /></button>}
                   </div>
                 </li>
               ))}
@@ -186,6 +189,12 @@ export default function MyRequests({ me }: { me: Employee }) {
             <Field label="Details"><textarea className="input min-h-[72px] py-2" maxLength={300} value={claim.note} onChange={(e) => setClaim({ ...claim, note: e.target.value })} placeholder="e.g. Bus fare to Parner branch" /></Field>
           </form>
         )}
+      </Modal>
+      <Modal open={!!openReq} onClose={() => setOpenReq(null)} title={openReq?.kind === "claim" ? "Expense claim" : "Leave application"}
+        description={openReq ? (openReq.kind === "leave" ? leaveStage(openReq.l) : statusLabel(openReq.c.status)) : undefined}
+        footer={<Button variant="secondary" onClick={() => setOpenReq(null)}>Close</Button>}>
+        {openReq?.kind === "leave" && <LeaveApplication l={openReq.l} />}
+        {openReq?.kind === "claim" && <ClaimApplication c={openReq.c} />}
       </Modal>
     </div>
   );

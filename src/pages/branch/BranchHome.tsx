@@ -9,6 +9,7 @@ import { STATUS } from "../../lib/hooks";
 import type { AttStatus } from "../../lib/types";
 import { isMobileDevice } from "../../lib/device";
 import { useAuth } from "../../lib/auth";
+import BranchLeave from "./BranchLeave";
 
 interface Overview {
   firm: { name: string; legal_name: string | null; address: string | null; city: string | null; state: string | null; pincode: string | null; phone: string | null; email: string | null };
@@ -46,11 +47,12 @@ export default function BranchHome() {
 function DesktopOnly() {
   const { signOut } = useAuth();
   return (
-    <div className="flex min-h-screen items-center justify-center p-6">
-      <div className="card max-w-sm p-8 text-center">
+    <div className="flex min-h-screen flex-col items-center justify-center p-6">
+      <div className="w-full max-w-lg"><BranchLeave /></div>
+      <div className="card mt-4 max-w-sm p-8 text-center">
         <div className="mx-auto mb-4 flex size-14 items-center justify-center rounded-2xl bg-wine-50 text-wine-700"><Monitor className="size-7" /></div>
         <h1 className="text-[20px] font-medium">Open on a computer</h1>
-        <p className="mt-2 text-ink-3">The branch dashboard and attendance QR work only on a desktop or laptop. Sign in to this branch account from the branch computer.</p>
+        <p className="mt-2 text-ink-3">The attendance QR and register work only on a desktop or laptop. Leave requests can be approved here on the phone too.</p>
         <Button className="mt-6 w-full" variant="secondary" icon={<LogOut className="size-4" />} onClick={signOut}>Sign out</Button>
       </div>
     </div>
@@ -184,6 +186,7 @@ function BranchDashboard() {
           </ul>
         </section>
       </div>
+      <BranchLeave />
 
       {full && data.token && (
         <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#3a0f20] p-6 text-white" role="dialog" aria-label="Full screen QR">

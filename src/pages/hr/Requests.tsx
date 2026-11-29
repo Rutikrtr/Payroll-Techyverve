@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Navigate } from "react-router-dom";
-import { CalendarCheck, Check, ReceiptIndianRupee, Search, Undo2, X } from "lucide-react";
+import { CalendarCheck, Check, FileText, ReceiptIndianRupee, Search, Undo2, X } from "lucide-react";
+import { ClaimApplication, LeaveApplication, leaveStage } from "../../components/Application";
 import { supabase } from "../../lib/supabase";
 import { useAuth } from "../../lib/auth";
 import { hasFeature } from "../../lib/features";
@@ -27,6 +28,8 @@ export default function Requests() {
   const [claims, setClaims] = useState<ClaimRow[] | null>(null);
   const [decide, setDecide] = useState<Decision | null>(null);
   const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState<{ kind: "leave"; row: LeaveRow } | { kind: "claim"; row: ClaimRow } | null>(null);
+  const short = (t?: string | null) => (t ? new Date(t).toLocaleDateString("en-IN", { day: "2-digit", month: "short" }) : "");
 
   async function load() {
     const emp = "employees(full_name, emp_code, branches(name))";
@@ -51,11 +54,11 @@ export default function Requests() {
     const note = decide.note.trim() || null;
     const { error } = decide.kind === "leave"
       ? await supabase.rpc("decide_leave", { p_id: decide.id, p_status: decide.status, p_note: note })
-      : await supabase.from("reimbursements").update({ status: decide.status, hr_note: note, decided_at: new Date().toISOString() }).eq("id", decide.id).eq("status", "pending");
+      : await supabase.rpc("decide_claim", { p_id: decide.id, p_status: decide.status, p_note: note });
     setBusy(false);
     if (error) return toast("error", error.message);
     toast("ok", decide.status === "approved" ? (decide.kind === "leave" ? "Leave approved and marked in attendance" : "Claim approved. It will be paid with the next payroll.") : decide.status === "cancelled" ? "Leave cancelled and removed from attendance" : "Request rejected");
-    setDecide(null); load();
+    setDecide(null); setOpen(null); load();
   }
 
   const statuses = tab === "leave" ? ["pending", "approved", "rejected", "cancelled", "all"] : ["pending", "approved", "paid", "rejected", "all"];
@@ -64,7 +67,7 @@ export default function Requests() {
   return (
     <>
       <PageHeader title={leaveOn && claimsOn ? "Leave & claims" : leaveOn ? "Leave requests" : "Expense claims"}
-        subtitle="Requests employees send from their app. Approved leave goes into attendance; approved claims are paid with the next salary." />
+        subtitle="Leave comes here after the branch manager approves it. Claims come straight here. Approved leave goes into attendance; approved claims are paid with the next salary." />
 
       {leaveOn && claimsOn && (
         <div className="mb-4"><Tabs value={tab} onChange={(t) => { setTab(t as "leave" | "claims"); setStatus("pending"); }}
@@ -90,16 +93,19 @@ export default function Requests() {
         {tab === "leave" ? (
           leaves === null ? <Skeleton className="m-4 h-40" /> : leaveList.length === 0 ? <Empty icon={<CalendarCheck className="size-6" />} title="No leave requests here" body="New requests from employees appear here." /> : (
             <div className="table-scroll overflow-auto"><table className="w-full min-w-[760px]">
-              <thead><tr><th className="th">Employee</th><th className="th">Dates</th><th className="th">Type</th><th className="th">Reason</th><th className="th">Status</th><th className="th w-48 text-right">Action</th></tr></thead>
+              <thead><tr><th className="th">Employee</th><th className="th">Dates</th><th className="th">Type</th><th className="th">Reason</th><th className="th">Status</th><th className="th w-64 text-right">Action</th></tr></thead>
               <tbody>{leaveList.map((l) => (
                 <tr key={l.id} className="hover:bg-canvas/60">
                   <td className="td">{who(l.employees)}</td>
                   <td className="td whitespace-nowrap"><div>{dateLabel(l.from_date)}{l.to_date !== l.from_date && ` – ${dateLabel(l.to_date)}`}</div><div className="text-[12px] text-ink-3">{l.half_day ? "Half day" : `${days(l.from_date, l.to_date)} day${days(l.from_date, l.to_date) > 1 ? "s" : ""}`}</div></td>
                   <td className="td">{l.kind === "paid" ? "Paid" : "Unpaid"}</td>
-                  <td className="td max-w-[220px]"><div className="truncate text-[13px] text-ink-2">{l.reason || "—"}</div>{l.hr_note && <div className="truncate text-[12px] text-ink-3">HR: {l.hr_note}</div>}</td>
-                  <td className="td"><Badge tone={STATUS_TONE[l.status]}>{statusLabel(l.status)}</Badge></td>
+                  <td className="td max-w-[220px]"><div className="truncate text-[13px] text-ink-2">{l.reason || "—"}</div></td>
+                  <td className="td"><Badge tone={l.status === "pending" && l.branch_status === "pending" ? "neutral" : STATUS_TONE[l.status]}>{l.status === "pending" ? (l.branch_status === "pending" ? "With branch" : l.branch_status === "approved" ? "Branch approved" : "Pending") : statusLabel(l.status)}</Badge>
+                    {l.status === "pending" && l.branch_status === "approved" && l.branch_by_name && <div className="mt-0.5 text-[11px] text-ink-3">by {l.branch_by_name} · {short(l.branch_at)}</div>}
+                    {l.status !== "pending" && (l.decided_by_name || l.branch_by_name) && <div className="mt-0.5 text-[11px] text-ink-3">by {l.status === "rejected" && l.branch_status === "rejected" ? l.branch_by_name : l.decided_by_name} · {short(l.status === "rejected" && l.branch_status === "rejected" ? l.branch_at : l.decided_at)}</div>}</td>
                   <td className="td"><div className="flex justify-end gap-2">
-                    {l.status === "pending" && <>
+                    <Button size="sm" variant="ghost" icon={<FileText className="size-4" />} onClick={() => setOpen({ kind: "leave", row: l })}>View</Button>
+                    {l.status === "pending" && l.branch_status !== "pending" && <>
                       <Button size="sm" variant="secondary" icon={<X className="size-4" />} onClick={() => setDecide({ kind: "leave", id: l.id, status: "rejected", who: l.employees.full_name, note: "" })}>Reject</Button>
                       <Button size="sm" icon={<Check className="size-4" />} onClick={() => setDecide({ kind: "leave", id: l.id, status: "approved", who: l.employees.full_name, note: "" })}>Approve</Button>
                     </>}
@@ -112,16 +118,17 @@ export default function Requests() {
         ) : (
           claims === null ? <Skeleton className="m-4 h-40" /> : claimList.length === 0 ? <Empty icon={<ReceiptIndianRupee className="size-6" />} title="No claims here" body="New expense claims from employees appear here." /> : (
             <div className="table-scroll overflow-auto"><table className="w-full min-w-[760px]">
-              <thead><tr><th className="th">Employee</th><th className="th">Date</th><th className="th">Type</th><th className="th text-right">Amount</th><th className="th">Details</th><th className="th">Status</th><th className="th w-48 text-right">Action</th></tr></thead>
+              <thead><tr><th className="th">Employee</th><th className="th">Date</th><th className="th">Type</th><th className="th text-right">Amount</th><th className="th">Details</th><th className="th">Status</th><th className="th w-64 text-right">Action</th></tr></thead>
               <tbody>{claimList.map((c) => (
                 <tr key={c.id} className="hover:bg-canvas/60">
                   <td className="td">{who(c.employees)}</td>
                   <td className="td whitespace-nowrap">{dateLabel(c.claim_date)}</td>
                   <td className="td">{c.category}</td>
                   <td className="td num text-right font-medium">{money(Number(c.amount))}</td>
-                  <td className="td max-w-[200px]"><div className="truncate text-[13px] text-ink-2">{c.note || "—"}</div>{c.hr_note && <div className="truncate text-[12px] text-ink-3">HR: {c.hr_note}</div>}</td>
-                  <td className="td"><Badge tone={STATUS_TONE[c.status]}>{statusLabel(c.status)}</Badge>{c.status === "paid" && c.payroll_runs && <div className="mt-0.5 text-[11px] text-ink-3">{new Date(c.payroll_runs.month).toLocaleDateString("en-IN", { month: "short", year: "numeric" })} salary</div>}{c.status === "approved" && <div className="mt-0.5 text-[11px] text-ink-3">Next payroll</div>}</td>
+                  <td className="td max-w-[200px]"><div className="truncate text-[13px] text-ink-2">{c.note || "—"}</div></td>
+                  <td className="td"><Badge tone={STATUS_TONE[c.status]}>{statusLabel(c.status)}</Badge>{c.status === "paid" && c.payroll_runs && <div className="mt-0.5 text-[11px] text-ink-3">{new Date(c.payroll_runs.month).toLocaleDateString("en-IN", { month: "short", year: "numeric" })} salary</div>}{c.status === "approved" && <div className="mt-0.5 text-[11px] text-ink-3">Next payroll</div>}{c.decided_by_name && <div className="mt-0.5 text-[11px] text-ink-3">by {c.decided_by_name} · {short(c.decided_at)}</div>}</td>
                   <td className="td"><div className="flex justify-end gap-2">
+                    <Button size="sm" variant="ghost" icon={<FileText className="size-4" />} onClick={() => setOpen({ kind: "claim", row: c })}>View</Button>
                     {c.status === "pending" && <>
                       <Button size="sm" variant="secondary" icon={<X className="size-4" />} onClick={() => setDecide({ kind: "claim", id: c.id, status: "rejected", who: c.employees.full_name, note: "" })}>Reject</Button>
                       <Button size="sm" icon={<Check className="size-4" />} onClick={() => setDecide({ kind: "claim", id: c.id, status: "approved", who: c.employees.full_name, note: "" })}>Approve</Button>
@@ -134,11 +141,26 @@ export default function Requests() {
         )}
       </div>
 
+      <Modal open={!!open && !decide} onClose={() => setOpen(null)} title={open?.kind === "claim" ? "Expense claim" : "Leave application"}
+        description={open ? (open.kind === "leave" ? leaveStage(open.row) : statusLabel(open.row.status)) : undefined}
+        footer={open && <>
+          <Button variant="secondary" onClick={() => setOpen(null)}>Close</Button>
+          {open.kind === "leave" && open.row.status === "pending" && open.row.branch_status !== "pending" && <>
+            <Button variant="secondary" icon={<X className="size-4" />} onClick={() => setDecide({ kind: "leave", id: open.row.id, status: "rejected", who: open.row.employees.full_name, note: "" })}>Reject</Button>
+            <Button icon={<Check className="size-4" />} onClick={() => setDecide({ kind: "leave", id: open.row.id, status: "approved", who: open.row.employees.full_name, note: "" })}>Approve</Button></>}
+          {open.kind === "claim" && open.row.status === "pending" && <>
+            <Button variant="secondary" icon={<X className="size-4" />} onClick={() => setDecide({ kind: "claim", id: open.row.id, status: "rejected", who: open.row.employees.full_name, note: "" })}>Reject</Button>
+            <Button icon={<Check className="size-4" />} onClick={() => setDecide({ kind: "claim", id: open.row.id, status: "approved", who: open.row.employees.full_name, note: "" })}>Approve</Button></>}
+        </>}>
+        {open?.kind === "leave" && <LeaveApplication l={open.row} who={open.row.employees} />}
+        {open?.kind === "claim" && <ClaimApplication c={open.row} who={open.row.employees} paidMonth={open.row.payroll_runs?.month} />}
+      </Modal>
+
       <Modal open={!!decide} onClose={() => setDecide(null)}
         title={decide ? `${decide.status === "approved" ? "Approve" : decide.status === "cancelled" ? "Cancel" : "Reject"} ${decide.kind === "leave" ? "leave" : "claim"}` : ""}
         description={decide ? `${decide.who}. ${decide.kind === "leave" ? (decide.status === "approved" ? "Working days in this period are marked as leave in attendance." : decide.status === "cancelled" ? "The leave days are removed from attendance." : "") : decide.status === "approved" ? "The amount is added to the next payroll as a reimbursement." : ""}` : ""}
         footer={<><Button variant="secondary" onClick={() => setDecide(null)}>Back</Button><Button loading={busy} className={decide?.status === "approved" ? "" : "!bg-bad !text-white"} onClick={confirm}>{decide?.status === "approved" ? "Approve" : decide?.status === "cancelled" ? "Cancel leave" : "Reject"}</Button></>}>
-        {decide && <Field label="Note to employee (optional)"><input className="input" maxLength={300} value={decide.note} onChange={(e) => setDecide({ ...decide, note: e.target.value })} /></Field>}
+        {decide && <Field label="Remark (optional)" hint="Shown on the application with your name and the date"><input className="input" maxLength={300} value={decide.note} onChange={(e) => setDecide({ ...decide, note: e.target.value })} /></Field>}
       </Modal>
     </>
   );
