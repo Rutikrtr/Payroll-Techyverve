@@ -104,9 +104,11 @@ html[data-theme="dark"] .th { background-color: #1f1d1e; }
 /* Touch screens: small icon and compact buttons get a 44px tap area. */
 @media (pointer: coarse) { .tap { min-width: 44px; min-height: 44px; } }
 
-/* Installed desktop app: the burgundy sidebar runs up into the title bar; the window buttons sit over the page. */
+/* Installed desktop app: a plain white title strip across the full width (window buttons on the right), the app below it. */
 .wco-bar { display: none; }
 @media (display-mode: window-controls-overlay) {
-  .wco-bar { display: flex; position: sticky; top: 0; z-index: 30; height: env(titlebar-area-height, 32px); align-items: center; padding-left: 16px;
-    background: rgb(var(--canvas)); -webkit-app-region: drag; app-region: drag; }
+  .wco-bar { display: block; position: fixed; inset: 0 0 auto 0; z-index: 60; height: env(titlebar-area-height, 32px);
+    background: rgb(var(--surface)); border-bottom: 1px solid rgb(var(--line)); -webkit-app-region: drag; app-region: drag; }
+  body { padding-top: env(titlebar-area-height, 32px); }
+  .wco-below { top: env(titlebar-area-height, 32px) !important; }
 }
