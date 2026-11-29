@@ -144,7 +144,10 @@ export default function MonthlyInputs() {
       }
       return Object.keys(p).length ? [{ id: e.id, p }] : [];
     });
-    for (const u of updates) await supabase.from("employees").update(u.p).eq("id", u.id);
+    // 10 at a time instead of one by one (300 employees: ~30 round trips, not 300).
+    for (let i = 0; i < updates.length; i += 10) {
+      await Promise.all(updates.slice(i, i + 10).map((u) => supabase.from("employees").update(u.p).eq("id", u.id)));
+    }
     setBusy(false); setSaved(JSON.stringify(grid));
     toast("ok", `Saved for ${monthLabel(month)}. Run payroll to include them.`);
   }

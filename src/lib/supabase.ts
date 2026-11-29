@@ -25,10 +25,58 @@ const nativeStorage = {
   async removeItem(key: string) { await Preferences.remove({ key }); try { localStorage.removeItem(key); } catch { /* ignore */ } },
 };
 
+/**
+ * The API returns at most 1000 rows per request and silently drops the rest (a month of attendance for
+ * 40+ employees is already more). Every list read goes through here: it asks for pages of 1000 in a fixed
+ * order and joins them, so pages and payroll always see every row. Small lists cost one request, as before.
+ */
+const PAGE = 1000;
+const UNIQUE: Record<string, string[]> = {
+  employee_head_amounts: ["employee_id", "head_id"], loan_recoveries: ["loan_id", "payslip_id"],
+  firm_settings: ["firm_id"], login_codes: ["employee_id"], device_bindings: ["employee_id"],
+  device_unlinks: ["employee_id"], ai_connections: ["firm_id"],
+};
+async function pagedFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const method = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase();
+  const raw = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+  const url = new URL(raw);
+  const m = url.pathname.match(/\/rest\/v1\/([^/]+)$/);
+  const accept = new Headers(init?.headers).get("Accept") ?? "";
+  if (method !== "GET" || !m || m[1] === "rpc" || url.searchParams.has("limit") || url.searchParams.has("offset") || accept.includes("vnd.pgrst.object")) {
+    return fetch(input, init);
+  }
+  // A fixed, unique sort so no row is skipped or repeated between pages.
+  const keys = UNIQUE[m[1]] ?? ["id"];
+  const order = url.searchParams.get("order");
+  const have = (order ?? "").split(",").map((o) => o.split(".")[0]);
+  const extra = keys.filter((k) => !have.includes(k));
+  if (extra.length) url.searchParams.set("order", [order, ...extra].filter(Boolean).join(","));
+
+  let all: unknown[] = [];
+  for (let offset = 0, i = 0; i < 500; offset += PAGE, i++) {
+    url.searchParams.set("limit", String(PAGE));
+    url.searchParams.set("offset", String(offset));
+    const res = await fetch(url.href, init);
+    if (!res.ok) return res;
+    const rows = await res.json();
+    if (!Array.isArray(rows)) return new Response(JSON.stringify(rows), { status: res.status, headers: res.headers });
+    all = offset === 0 ? rows : all.concat(rows);
+    if (rows.length < PAGE) {
+      const headers = new Headers(res.headers);
+      headers.delete("Content-Range"); headers.delete("Content-Length"); headers.delete("Content-Encoding");
+      return new Response(JSON.stringify(all), { status: 200, headers });
+    }
+  }
+  throw new Error("Too many rows to load");
+}
+
 export const supabase = createClient(
   import.meta.env.VITE_SUPABASE_URL,
   import.meta.env.VITE_SUPABASE_ANON_KEY,
-  Capacitor.isNativePlatform() ? { auth: { storage: nativeStorage, persistSession: true, autoRefreshToken: true } } : undefined,
+  {
+    global: { fetch: pagedFetch },
+    ...(Capacitor.isNativePlatform() ? { auth: { storage: nativeStorage, persistSession: true, autoRefreshToken: true } } : {}),
+  },
 );
 
 /** Calls an edge function and throws with the server's message on failure. */
