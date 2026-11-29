@@ -168,7 +168,7 @@ export default function MonthlyInputs() {
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {heads.map((h) => (
             <button key={h.id} type="button" onClick={() => setOpen(h.id)}
-              className="card group flex cursor-pointer items-center gap-4 p-4 text-left transition-all hover:-translate-y-0.5 hover:ring-2 hover:ring-wine-300">
+              className="card group flex cursor-pointer items-center gap-4 p-4 text-left transition-colors hover:bg-canvas">
               <div className={`flex size-11 shrink-0 items-center justify-center rounded-xl ${h.kind === "earning" ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"}`}>
                 {modeOf(h) === "travel" ? <Car className="size-5" /> : modeOf(h) === "cash" ? <Banknote className="size-5" /> : h.kind === "earning" ? <Plus className="size-5" /> : <Minus className="size-5" />}
               </div>

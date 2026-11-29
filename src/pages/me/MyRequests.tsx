@@ -78,7 +78,7 @@ export default function MyRequests({ me }: { me: Employee }) {
   const left = used == null ? null : Math.max(0, allowed - used);
   const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
   const balance = leaveOn && settings && left != null ? (
-    <div className="relative overflow-hidden rounded-[24px] bg-gradient-to-br from-wine-600 via-wine-700 to-wine-900 p-5 text-[#fff8fa]">
+    <div className="relative overflow-hidden rounded-[24px] bg-wine-800 p-5 text-[#fff8fa]">
       <div className="pointer-events-none absolute -right-12 -top-16 size-44 rounded-full bg-white/10 blur-2xl" aria-hidden />
       <div className="relative flex items-end justify-between gap-3">
         <div>

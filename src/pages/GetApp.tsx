@@ -15,7 +15,6 @@ export default function GetApp() {
 
   return (
     <div className="min-h-screen bg-[#14060c] text-white">
-      <div className="pointer-events-none fixed -right-32 -top-32 size-96 rounded-full bg-wine-700/50 blur-[100px]" aria-hidden />
       <main className="relative mx-auto flex min-h-screen max-w-md flex-col px-6 py-10">
         <img src="/icons/icon-512.png" alt="" width={88} height={88} className="size-[88px] rounded-[22px] shadow-pop" />
         <h1 className="mt-6 font-display text-[34px] font-medium leading-tight tracking-[-0.03em] text-white">Techyverve<br />attendance app</h1>

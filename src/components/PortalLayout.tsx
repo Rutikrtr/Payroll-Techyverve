@@ -19,7 +19,7 @@ function EmployeeTabBar() {
     return (
       <Link to={to} replace aria-label={label} aria-current={on ? "page" : undefined}
         className="flex flex-1 flex-col items-center justify-center gap-0.5">
-        <span className={cx("flex h-10 w-12 items-center justify-center rounded-full transition-all duration-200",
+        <span className={cx("flex h-10 w-12 items-center justify-center rounded-full transition-colors duration-200",
           on ? "bg-wine-700/15 text-wine-700" : "text-ink-3 active:scale-95")}>{icon}</span>
         <span className={cx("text-[10px] font-medium leading-none transition-colors", on ? "text-ink" : "text-ink-4")}>{label}</span>
       </Link>
@@ -31,7 +31,7 @@ function EmployeeTabBar() {
         {item("/me?tab=today", "today", "Home", <House className="size-[21px]" />)}
         {item("/me?tab=attendance", "attendance", "Attendance", <CalendarCheck className="size-[21px]" />)}
         <Link to="/scan" aria-label="Scan QR to check in or out" aria-current={tab === "scan" ? "page" : undefined} className="flex flex-1 items-center justify-center">
-          <span className="-mt-9 flex size-[60px] items-center justify-center rounded-full bg-gradient-to-b from-wine-500 to-wine-800 text-white ring-[5px] ring-canvas shadow-[inset_0_1px_0_rgba(255,255,255,.25),0_14px_28px_-8px_rgba(160,54,87,.95)] transition-transform active:scale-95">
+          <span className="-mt-9 flex size-[60px] items-center justify-center rounded-full bg-wine-700 text-white ring-[5px] ring-canvas shadow-[0_6px_16px_-8px_rgba(0,0,0,.35)] transition-transform active:scale-95">
             <ScanLine className="size-6" />
           </span>
         </Link>
@@ -52,7 +52,7 @@ function EmployeeHeader({ subtitle }: { subtitle: string }) {
     <header className="no-print sticky top-0 z-20 hidden bg-canvas/80 backdrop-blur-xl sm:block" style={{ paddingTop: "env(safe-area-inset-top)" }}>
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:px-6">
         <div className="hidden sm:block"><Logo /></div>
-        <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-b from-wine-500 to-wine-800 text-[14px] font-semibold text-white ring-2 ring-wine-700/30 sm:hidden" aria-hidden>
+        <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-wine-700 text-[14px] font-semibold text-white ring-2 ring-wine-700/30 sm:hidden" aria-hidden>
           {initials(name || "E")}
         </div>
         <div className="hidden min-w-0 sm:ml-2 sm:block sm:border-l sm:border-line sm:pl-3">

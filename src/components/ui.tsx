@@ -7,7 +7,7 @@ export { cx };
 
 type Variant = "primary" | "secondary" | "ghost" | "danger";
 const variants: Record<Variant, string> = {
-  primary: "bg-wine-700 text-white hover:bg-wine-800 active:bg-wine-900 shadow-[inset_0_1px_0_rgba(255,255,255,.12)]",
+  primary: "bg-wine-700 text-white hover:bg-wine-800 active:bg-wine-900",
   secondary: "bg-white text-ink border border-line hover:bg-canvas hover:border-ink-4",
   ghost: "text-ink-2 hover:bg-ink/5",
   danger: "bg-white text-bad border border-line hover:bg-red-50 hover:border-red-200",

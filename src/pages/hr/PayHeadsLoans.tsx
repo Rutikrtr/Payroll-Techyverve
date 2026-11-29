@@ -347,7 +347,7 @@ export function Loans() {
                 {([["ongoing", "Every month until I stop it", "Keeps deducting until you click Stop or remove it."],
                   ["total", "Until a total amount is repaid", "Stops by itself when the total is recovered."]] as const).map(([v, t, d]) => (
                   <button key={v} type="button" role="radio" aria-checked={draft.mode === v} onClick={() => setDraft({ ...draft, mode: v })}
-                    className={cx("rounded-xl p-3 text-left ring-1 transition-all cursor-pointer", draft.mode === v ? "bg-wine-50 ring-2 ring-wine-600" : "bg-white ring-line hover:ring-ink-4")}>
+                    className={cx("rounded-xl p-3 text-left ring-1 transition-colors cursor-pointer", draft.mode === v ? "bg-wine-50 ring-2 ring-wine-600" : "bg-white ring-line hover:ring-ink-4")}>
                     <div className="text-[14px] font-medium">{t}</div><div className="mt-0.5 text-[12px] text-ink-3">{d}</div>
                   </button>
                 ))}

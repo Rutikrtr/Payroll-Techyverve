@@ -52,27 +52,26 @@ export default function Login() {
   return (
     <div className="grid min-h-screen lg:grid-cols-[1.05fr_1fr]">
       {/* Brand panel */}
-      <section className="relative hidden overflow-hidden bg-[#14060c] p-12 text-white lg:flex lg:flex-col">
-        <div className="pointer-events-none absolute -right-40 -top-40 size-[560px] rounded-full bg-wine-700/40 blur-[120px]" aria-hidden />
-        <div className="pointer-events-none absolute -bottom-48 -left-24 size-[420px] rounded-full bg-iris/20 blur-[120px]" aria-hidden />
+      <section className="relative hidden overflow-hidden bg-[#171415] p-12 text-white lg:flex lg:flex-col">
         <Logo light />
         <div className="relative mt-auto max-w-lg">
           <h1 className="font-display text-[48px] font-medium leading-[1.05] tracking-[-0.04em] text-white">
-            Payroll that runs<br />itself, every month.
+            From the attendance register<br />to every payslip
           </h1>
-          <p className="mt-4 text-[16px] text-white/60">Daily attendance, rule-based deductions and branded payslips, in one workspace per firm.</p>
-          <div className="mt-10 grid grid-cols-3 gap-3">
-            {[
-              { icon: <CalendarCheck className="size-5" />, t: "Daily attendance", s: "Present, absent, late" },
-              { icon: <ShieldCheck className="size-5" />, t: "PF · ESI · PT", s: "Rules you control" },
-              { icon: <FileText className="size-5" />, t: "Payslips", s: "3 formats, PDF" },
-            ].map((b) => (
-              <div key={b.t} className="rounded-xl bg-white/[.05] p-4 ring-1 ring-white/10">
-                <div className="text-wine-300">{b.icon}</div>
-                <div className="mt-3 text-[14px] font-medium">{b.t}</div>
-                <div className="text-[12px] text-white/50">{b.s}</div>
-              </div>
-            ))}
+          <p className="mt-4 text-[16px] text-white/60">Daily attendance, PF, PT and monthly allowances become a salary sheet and payslips for every branch</p>
+          <div className="mt-10 max-w-sm rounded-xl bg-[#fbfaf8] p-5 text-[#1c181a] shadow-[0_24px_48px_-24px_rgba(0,0,0,.6)]" aria-hidden>
+            <div className="flex items-baseline justify-between border-b-2 border-wine-700 pb-3">
+              <div><div className="text-[14px] font-medium">Payslip</div><div className="text-[12px] text-[#706a6c]">Ramesh Pawar · Shirur branch</div></div>
+              <div className="text-[12px] text-[#706a6c]">October 2026</div>
+            </div>
+            <div className="num mt-3 space-y-1.5 font-mono text-[12px]">
+              {[["Basic", "18,400.00"], ["Dearness allowance", "6,250.00"], ["Travel allowance", "1,320.00"], ["Provident fund", "−2,208.00"], ["Professional tax", "−200.00"]].map(([k, v]) => (
+                <div key={k} className="flex justify-between"><span className="font-sans text-[#464043]">{k}</span><span>{v}</span></div>
+              ))}
+            </div>
+            <div className="mt-3 flex items-baseline justify-between border-t border-dashed border-[#d9d4d1] pt-3">
+              <span className="text-[13px] text-[#706a6c]">Net pay</span><span className="num font-mono text-[20px] font-medium text-wine-700">₹ 23,562.00</span>
+            </div>
           </div>
         </div>
       </section>

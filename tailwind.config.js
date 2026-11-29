@@ -19,8 +19,8 @@ export default {
         display: ["Geist", "Inter", "sans-serif"],
       },
       boxShadow: {
-        card: "0 1px 2px rgba(8,16,38,.04), 0 0 0 1px rgba(8,16,38,.06)",
-        pop: "0 12px 32px -8px rgba(8,16,38,.18), 0 0 0 1px rgba(8,16,38,.06)",
+        card: "0 1px 2px rgba(28,24,26,.04), 0 0 0 1px rgba(28,24,26,.07)",
+        pop: "0 12px 32px -12px rgba(28,24,26,.18), 0 0 0 1px rgba(28,24,26,.07)",
       },
     },
   },

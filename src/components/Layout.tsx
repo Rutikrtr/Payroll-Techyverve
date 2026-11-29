@@ -1,6 +1,6 @@
 import { Suspense, useEffect, useState, type ReactNode } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
-import { Building, Building2, CalendarCheck, CalendarClock, ChevronDown, Database, Download, Globe, FileText, ClipboardCheck, LayoutDashboard, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Settings, Sparkles, Users, X } from "lucide-react";
+import { Building, Building2, CalendarCheck, CalendarClock, ChevronDown, Database, Download, Globe, FileText, ClipboardCheck, LayoutDashboard, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Settings, MessageSquareText, Users, X } from "lucide-react";
 import { useAuth } from "../lib/auth";
 import { cx, IconButton, Skeleton } from "./ui";
 import { initials } from "../lib/format";
@@ -9,21 +9,21 @@ import { hasFeature, type FeatureKey } from "../lib/features";
 type Item = { to: string; label: string; icon: ReactNode; end?: boolean; multiOnly?: boolean; features?: FeatureKey[]; group?: "master" };
 
 const adminNav: Item[] = [
-  { to: "/admin", label: "Overview", icon: <LayoutDashboard className="size-[18px]" />, end: true },
-  { to: "/admin/firms", label: "Firms", icon: <Building2 className="size-[18px]" /> },
+  { to: "/admin", label: "Overview", icon: <LayoutDashboard className="size-4" />, end: true },
+  { to: "/admin/firms", label: "Firms", icon: <Building2 className="size-4" /> },
 ];
 const hrNav: Item[] = [
-  { to: "/app", label: "Dashboard", icon: <LayoutDashboard className="size-[18px]" />, end: true },
-  { to: "/app/attendance", label: "Attendance", icon: <CalendarCheck className="size-[18px]" /> },
-  { to: "/app/requests", label: "Leave & claims", icon: <ClipboardCheck className="size-[18px]" />, features: ["leave", "reimbursements"] },
-  { to: "/app/monthly", label: "Monthly inputs", icon: <CalendarClock className="size-[18px]" /> },
-  { to: "/app/payroll", label: "Payroll & Slips", icon: <FileText className="size-[18px]" /> },
-  { to: "/app/downloads", label: "Downloads", icon: <Download className="size-[18px]" /> },
-  { to: "/app/ai", label: "AI assistant", icon: <Sparkles className="size-[18px]" />, features: ["ai_assistant"] },
+  { to: "/app", label: "Dashboard", icon: <LayoutDashboard className="size-4" />, end: true },
+  { to: "/app/attendance", label: "Attendance", icon: <CalendarCheck className="size-4" /> },
+  { to: "/app/requests", label: "Leave & claims", icon: <ClipboardCheck className="size-4" />, features: ["leave", "reimbursements"] },
+  { to: "/app/monthly", label: "Monthly inputs", icon: <CalendarClock className="size-4" /> },
+  { to: "/app/payroll", label: "Payroll & Slips", icon: <FileText className="size-4" /> },
+  { to: "/app/downloads", label: "Downloads", icon: <Download className="size-4" /> },
+  { to: "/app/ai", label: "AI assistant", icon: <MessageSquareText className="size-4" />, features: ["ai_assistant"] },
   // Master data (grouped in a dropdown)
-  { to: "/app/employees", label: "Employees", icon: <Users className="size-[18px]" />, group: "master" },
-  { to: "/app/branches", label: "Branches", icon: <Building className="size-[18px]" />, multiOnly: true, group: "master" },
-  { to: "/app/settings", label: "Settings", icon: <Settings className="size-[18px]" />, group: "master" },
+  { to: "/app/employees", label: "Employees", icon: <Users className="size-4" />, group: "master" },
+  { to: "/app/branches", label: "Branches", icon: <Building className="size-4" />, multiOnly: true, group: "master" },
+  { to: "/app/settings", label: "Settings", icon: <Settings className="size-4" />, group: "master" },
 ];
 
 function LogoMark() {
@@ -84,7 +84,7 @@ export default function Layout() {
   const link = (n: Item, mini: boolean) => (
     <NavLink key={n.to} to={n.to} end={n.end} onClick={() => setOpen(false)} title={mini ? n.label : undefined} aria-label={mini ? n.label : undefined}
       className={({ isActive }) => cx(
-        "group flex h-10 items-center rounded-lg text-[14px] transition-all",
+        "group flex h-9 items-center rounded-lg text-[14px] transition-colors",
         mini ? "justify-center" : "gap-3 px-3",
         isActive ? "nav-active text-white" : "text-white/65 hover:bg-white/[.07] hover:text-white",
       )}>
@@ -106,26 +106,26 @@ export default function Layout() {
         ) : (
           <>
             <Logo light />
-            <IconButton label="Close sidebar" className="hidden lg:inline-flex text-white/60 hover:bg-white/10 hover:text-white" onClick={() => setCollapsed(true)}><PanelLeftClose className="size-[18px]" /></IconButton>
+            <IconButton label="Close sidebar" className="hidden lg:inline-flex text-white/60 hover:bg-white/10 hover:text-white" onClick={() => setCollapsed(true)}><PanelLeftClose className="size-4" /></IconButton>
             <IconButton label="Close menu" className="lg:hidden text-white/70 hover:bg-white/10 hover:text-white" onClick={() => setOpen(false)}><X className="size-4" /></IconButton>
           </>
         )}
       </div>
-      <nav className={cx("flex-1 space-y-1 overflow-y-auto py-3", mini ? "px-2" : "px-3")} aria-label="Main">
+      <nav className={cx("flex-1 space-y-0.5 overflow-y-auto py-3", mini ? "px-2" : "px-3")} aria-label="Main">
         {nav.filter((n) => !n.group).map((n) => link(n, mini))}
         {master.length > 0 && (mini ? (
-          <div className="mt-2 space-y-1 border-t border-white/10 pt-2">{master.map((n) => link(n, true))}</div>
+          <div className="mt-2 space-y-0.5 border-t border-white/10 pt-2">{master.map((n) => link(n, true))}</div>
         ) : (
           <div>
             <button type="button" onClick={() => setMasterOpen(!masterOpen)} aria-expanded={masterOpen}
-              className={cx("flex h-10 w-full cursor-pointer items-center gap-3 rounded-lg px-3 text-[14px] transition-all",
+              className={cx("flex h-9 w-full cursor-pointer items-center gap-3 rounded-lg px-3 text-[14px] transition-colors",
                 masterActive && !masterOpen ? "bg-white/[.08] text-white" : "text-white/65 hover:bg-white/[.07] hover:text-white")}>
-              <Database className="size-[18px]" />Master data
+              <Database className="size-4" />Master data
               <ChevronDown className={cx("ml-auto size-4 transition-transform duration-200", masterOpen && "rotate-180")} />
             </button>
             <div className={cx("grid transition-[grid-template-rows] duration-200", masterOpen ? "grid-rows-[1fr]" : "grid-rows-[0fr]")}>
               <div className="overflow-hidden">
-                <div className="ml-[22px] mt-1 space-y-1 border-l border-white/10 pl-2.5">{master.map((n) => link(n, false))}</div>
+                <div className="ml-[20px] mt-0.5 space-y-0.5 border-l border-white/10 pl-2.5">{master.map((n) => link(n, false))}</div>
               </div>
             </div>
           </div>
@@ -133,11 +133,11 @@ export default function Layout() {
       </nav>
       {!mini && (
         <div className="mx-3 mb-3 rounded-xl bg-white/[.05] p-3.5 ring-1 ring-white/10">
-          <div className="text-[13px] font-semibold text-white">Techyverve Payroll</div>
+          <div className="text-[13px] font-medium text-white">Techyverve Payroll</div>
           <div className="mt-0.5 text-[11px] leading-snug text-white/50">By SN Mastermind Software Private Limited</div>
           <div className="mt-3 space-y-1.5 text-[12px]">
-            <a href="https://www.techyverve.in" target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-white/75 transition-colors hover:text-white"><Globe className="size-3.5 text-wine-300" />www.techyverve.in</a>
-            <a href="https://www.snmastermind.co.in/" target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-white/75 transition-colors hover:text-white"><Globe className="size-3.5 text-wine-300" />www.snmastermind.co.in</a>
+            <a href="https://www.techyverve.in" target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-white/75 transition-colors hover:text-white"><Globe className="size-3.5 text-white/40" />www.techyverve.in</a>
+            <a href="https://www.snmastermind.co.in/" target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-white/75 transition-colors hover:text-white"><Globe className="size-3.5 text-white/40" />www.snmastermind.co.in</a>
           </div>
         </div>
       )}

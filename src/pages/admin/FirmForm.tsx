@@ -27,7 +27,7 @@ function Choice<T extends string | boolean>({ title, value, onPick, options }: {
       <div className="grid gap-3 sm:grid-cols-2">
         {options.map(([v, t, d]) => (
           <button key={String(v)} type="button" aria-pressed={value === v} onClick={() => onPick(v)}
-            className={`rounded-xl p-4 text-left ring-1 transition-all cursor-pointer ${value === v ? "bg-wine-50 ring-2 ring-wine-600" : "bg-white ring-line hover:ring-ink-4"}`}>
+            className={`rounded-xl p-4 text-left ring-1 transition-colors cursor-pointer ${value === v ? "bg-wine-50 ring-2 ring-wine-600" : "bg-white ring-line hover:ring-ink-4"}`}>
             <div className="font-medium">{t}</div><div className="mt-1 text-[12px] text-ink-3">{d}</div>
           </button>
         ))}
@@ -51,7 +51,7 @@ export default function FirmForm({ value, onChange, showHr }: { value: FirmDraft
           {([[false, "Single branch", "One HR admin login manages everything. HR marks attendance."],
             [true, "Multi-branch", "Admin creates branches with QR check-in kiosks and gives employees their own logins."]] as const).map(([v, t, d]) => (
             <button key={t} type="button" aria-pressed={!!value.multi_branch === v} onClick={() => onChange({ ...value, multi_branch: v })}
-              className={`rounded-xl p-4 text-left ring-1 transition-all cursor-pointer ${!!value.multi_branch === v ? "bg-wine-50 ring-2 ring-wine-600" : "bg-white ring-line hover:ring-ink-4"}`}>
+              className={`rounded-xl p-4 text-left ring-1 transition-colors cursor-pointer ${!!value.multi_branch === v ? "bg-wine-50 ring-2 ring-wine-600" : "bg-white ring-line hover:ring-ink-4"}`}>
               <div className="font-medium">{t}</div><div className="mt-1 text-[12px] text-ink-3">{d}</div>
             </button>
           ))}
@@ -111,7 +111,7 @@ export default function FirmForm({ value, onChange, showHr }: { value: FirmDraft
           {FEATURES.map((ft) => {
             const on = !!value.features?.[ft.key];
             return (
-              <label key={ft.key} className={`flex cursor-pointer items-start gap-3 rounded-xl p-3.5 ring-1 transition-all ${on ? "bg-wine-50 ring-2 ring-wine-600" : "bg-white ring-line hover:ring-ink-4"}`}>
+              <label key={ft.key} className={`flex cursor-pointer items-start gap-3 rounded-xl p-3.5 ring-1 transition-colors ${on ? "bg-wine-50 ring-2 ring-wine-600" : "bg-white ring-line hover:ring-ink-4"}`}>
                 <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-[#8a2546]" checked={on}
                   onChange={(e) => onChange({ ...value, features: { ...(value.features ?? {}), [ft.key]: e.target.checked } })} />
                 <span><span className="block text-[14px] font-medium">{ft.title}</span><span className="mt-0.5 block text-[12px] text-ink-3">{ft.description}</span></span>

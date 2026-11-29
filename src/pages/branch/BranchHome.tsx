@@ -120,7 +120,7 @@ function BranchDashboard() {
             <div className="pointer-events-none absolute -right-20 -top-24 size-64 rounded-full bg-wine-600/50 blur-3xl" aria-hidden />
             <div className="relative">
               <div className="flex items-center justify-between">
-                <div><div className="text-[12px] uppercase tracking-[0.08em] text-white/50">Attendance QR</div><div className="font-display text-[18px] font-medium">{data.branch.name}</div></div>
+                <div><div className="text-[12px] text-white/50">Attendance QR</div><div className="font-display text-[18px] font-medium">{data.branch.name}</div></div>
                 {isToday && <IconButton label="Show QR full screen" className="text-white/70 hover:bg-white/10 hover:text-white" onClick={() => setFull(true)}><Maximize2 className="size-4" /></IconButton>}
               </div>
               <div className="mt-5 flex justify-center">

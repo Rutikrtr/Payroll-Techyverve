@@ -104,7 +104,7 @@ export default function Settings() {
               {([["working", "Working days", "Salary ÷ working days in month (excludes weekly offs & holidays)"],
                 ["calendar", "Calendar days", "Salary ÷ total days in month"], ["fixed30", "Fixed 30 days", "Salary ÷ 30 for every month"]] as const).map(([v, t, d]) => (
                 <button key={v} type="button" onClick={() => up({ lop_basis: v })} aria-pressed={s.lop_basis === v}
-                  className={cx("rounded-xl p-4 text-left ring-1 transition-all cursor-pointer", s.lop_basis === v ? "bg-wine-50 ring-2 ring-wine-600" : "bg-white ring-line hover:ring-ink-4")}>
+                  className={cx("rounded-xl p-4 text-left ring-1 transition-colors cursor-pointer", s.lop_basis === v ? "bg-wine-50 ring-2 ring-wine-600" : "bg-white ring-line hover:ring-ink-4")}>
                   <div className="font-medium">{t}</div><div className="mt-1 text-[12px] text-ink-3">{d}</div>
                 </button>
               ))}
@@ -159,7 +159,7 @@ function PayslipSettings({ s, up }: { s: FirmSettings; up: (p: Partial<FirmSetti
           <div className="grid gap-2">
             {templates.map((t) => (
               <button key={t.v} type="button" aria-pressed={s.slip_template === t.v} onClick={() => up({ slip_template: t.v })}
-                className={cx("flex items-center justify-between rounded-xl p-3.5 text-left ring-1 cursor-pointer transition-all", s.slip_template === t.v ? "bg-wine-50 ring-2 ring-wine-600" : "ring-line hover:ring-ink-4")}>
+                className={cx("flex items-center justify-between rounded-xl p-3.5 text-left ring-1 cursor-pointer transition-colors", s.slip_template === t.v ? "bg-wine-50 ring-2 ring-wine-600" : "ring-line hover:ring-ink-4")}>
                 <div><div className="font-medium">{t.t}</div><div className="text-[12px] text-ink-3">{t.d}</div></div>
                 <span className={cx("size-4 rounded-full ring-2", s.slip_template === t.v ? "bg-wine-700 ring-wine-200" : "ring-line")} />
               </button>

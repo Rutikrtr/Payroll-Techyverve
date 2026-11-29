@@ -97,7 +97,7 @@ function Today({ me }: { me: Employee }) {
 
   return (
     <div className="grid gap-[clamp(24px,3.6vh,40px)] md:grid-cols-[1.2fr_1fr] md:gap-4">
-      <section className="relative overflow-hidden rounded-[28px] bg-gradient-to-br from-wine-600 via-wine-700 to-wine-900 p-6 text-white shadow-[0_24px_48px_-24px_rgba(123,30,58,.9)]">
+      <section className="relative overflow-hidden rounded-[28px] bg-wine-800 p-6 text-white">
         <div className="pointer-events-none absolute -right-20 -top-24 size-64 rounded-full bg-white/10 blur-2xl" aria-hidden />
         <div className="pointer-events-none absolute -bottom-24 -left-10 size-56 rounded-full bg-black/20 blur-2xl" aria-hidden />
         <div className="relative">
@@ -143,7 +143,7 @@ function Today({ me }: { me: Employee }) {
 const WEEK = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 type CellKind = "present" | "half_day" | "paid_leave" | "unpaid_leave" | "absent" | "holiday" | "week_off" | "unmarked" | "future" | "before";
 const CELL: Record<CellKind, string> = {
-  present: "bg-gradient-to-b from-wine-600 to-wine-800 text-[#fff8fa] shadow-[inset_0_1px_0_rgba(255,255,255,.2)]",
+  present: "bg-wine-700 text-[#fff8fa]",
   half_day: "bg-[linear-gradient(135deg,#8a2546_0_50%,rgb(var(--ink)/.08)_50%_100%)] text-ink",
   paid_leave: "bg-[#5b5ff0] text-[#fff8fa]",
   unpaid_leave: "bg-[#5b5ff0]/25 text-ink ring-1 ring-inset ring-[#5b5ff0]/60",
@@ -289,7 +289,7 @@ function MyPayslips({ me }: { me: Employee }) {
   return (
     <div className="space-y-4">
       {/* Summary: latest pay + year total in one card */}
-      <section className="relative overflow-hidden rounded-[28px] bg-gradient-to-br from-wine-600 via-wine-700 to-wine-900 p-5 text-[#fff8fa] shadow-[0_24px_48px_-24px_rgba(123,30,58,.9)] sm:p-6">
+      <section className="relative overflow-hidden rounded-[28px] bg-wine-800 p-5 text-[#fff8fa] sm:p-6">
         <div className="pointer-events-none absolute -right-16 -top-20 size-56 rounded-full bg-white/10 blur-2xl" aria-hidden />
         <div className="relative grid grid-cols-2 gap-4">
           <div>
@@ -325,8 +325,8 @@ function MyPayslips({ me }: { me: Employee }) {
               const active = selected === m;
               return (
                 <button key={m} type="button" onClick={() => setSelected(m)} aria-pressed={active} aria-label={`${monthLabel(m)} payslip, net ${money(Number(s.net_pay))}`}
-                  className={cx("flex cursor-pointer flex-col rounded-2xl p-3 text-left transition-all active:scale-[.98]",
-                    active ? "bg-gradient-to-b from-wine-600 to-wine-800 text-[#fff8fa] shadow-[0_10px_24px_-12px_rgba(123,30,58,.9)]" : "bg-ink/[.04] ring-1 ring-line")}>
+                  className={cx("flex cursor-pointer flex-col rounded-2xl p-3 text-left transition-colors active:scale-[.98]",
+                    active ? "bg-wine-700 text-[#fff8fa]" : "bg-ink/[.04] ring-1 ring-line")}>
                   <span className="flex items-center justify-between">
                     <span className={cx("text-[13px] font-medium", active ? "text-[#fff8fa]" : "text-ink")}>{name}</span>
                     <FileText className={cx("size-3.5", active ? "text-white/70" : "text-wine-600")} aria-hidden />
