@@ -116,3 +116,8 @@ html[data-theme="dark"] .th { background-color: #1f1d1e; }
 /* Toasts: above the phone's bottom nav on small screens, bottom-right corner on desktop. */
 .toast-stack { bottom: max(16px, calc(env(safe-area-inset-bottom) + 96px)); }
 @media (min-width: 640px) { .toast-stack { bottom: 24px; } }
+/* Long lists: the table scrolls inside its card, so the search bar above it and the column headings stay in view. */
+.table-scroll { max-height: max(360px, calc(100dvh - 300px)); overscroll-behavior: contain; }
+.table-scroll thead { position: sticky; top: 0; z-index: 6; }
+.table-scroll thead th { box-shadow: inset 0 -1px 0 rgb(var(--line)); }
+@media print { .table-scroll { max-height: none; overflow: visible; } }

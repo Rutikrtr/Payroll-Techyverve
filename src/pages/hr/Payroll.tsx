@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { Calculator, ChevronLeft, ChevronRight, Download, Eye, FileText, Lock, Printer, RotateCcw, Search, Unlock } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import { useAuth } from "../../lib/auth";
-import type { Payslip as Slip, PayrollRun, SlipTemplate } from "../../lib/types";
+import { onMonthlyPage, type Payslip as Slip, type PayrollRun, type SlipTemplate } from "../../lib/types";
 import { Badge, Button, Empty, IconButton, Modal, PageHeader, Skeleton, useToast } from "../../components/ui";
 import { useSettings } from "../../lib/hooks";
 import { computeSlip, leaveYearStart, loanDue, type SlipExtras } from "../../lib/payroll";
@@ -69,10 +69,12 @@ export default function Payroll() {
     // Balance before this month = principal minus everything recovered in other months (this month is recalculated).
     const recovered = new Map<string, number>();
     for (const x of recs ?? []) if (x.run_id !== existing?.id) recovered.set(x.loan_id, (recovered.get(x.loan_id) ?? 0) + Number(x.amount));
+    const monthlyAllowed = new Set((settings?.custom_components ?? []).filter((c) => c.calc === "monthly" || onMonthlyPage(c)).map((c) => c.id));
     const extrasFor = (empId: string): SlipExtras => ({
       headAmounts: new Map((amounts ?? []).filter((a) => a.employee_id === empId).map((a) => [a.head_id, Number(a.amount)])),
       paidLeaveBefore: usedBefore.get(empId) ?? 0,
-      monthly: new Map((mi ?? []).filter((a) => a.employee_id === empId).map((a) => [a.head_id, Number(a.amount)])),
+      // Typed monthly amounts; for a regular head only while it's still ticked for Monthly inputs.
+      monthly: new Map((mi ?? []).filter((a) => a.employee_id === empId && monthlyAllowed.has(a.head_id)).map((a) => [a.head_id, Number(a.amount)])),
       loans: (loans ?? []).filter((l) => l.employee_id === empId)
         .map((l) => ({ id: l.id, name: l.name, amount: Math.round(loanDue(l, month, recovered.get(l.id) ?? 0)) }))
         .filter((l) => l.amount > 0),
@@ -182,7 +184,7 @@ export default function Payroll() {
                 : <Button size="sm" icon={<Lock className="size-4" />} onClick={() => setStatus("finalized")}>Finalize payroll</Button>}
             </div>
           </div>
-          <div className="overflow-x-auto">
+          <div className="table-scroll overflow-auto">
             <table className="w-full min-w-[860px]">
               <thead><tr>
                 <th className="th">Employee</th><th className="th text-right">Paid / payable</th><th className="th text-right">LOP</th>

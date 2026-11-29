@@ -204,7 +204,7 @@ export default function MonthlyInputs() {
           {branches.length > 1 && <select aria-label="Branch" className="input h-9 w-auto" value={branch} onChange={(e) => setBranch(e.target.value)}><option value="all">All branches</option>{branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>}
         </div>
         {!grid ? <Skeleton className="m-4 h-64" /> : (
-          <div className="overflow-x-auto">
+          <div className="table-scroll overflow-auto">
             <table className="w-full min-w-[560px]">
               <thead>
                 <tr>

@@ -162,7 +162,7 @@ function Daily() {
             <Button size="sm" variant="secondary" onClick={() => markAll("absent")}>Mark unmarked absent</Button>
           </div>
         </div>
-        <div className="overflow-x-auto">
+        <div className="table-scroll overflow-auto">
           <table className="w-full min-w-[960px]">
             <thead><tr>
               <th className="th min-w-[220px]">Employee</th><th className="th">Status</th><th className="th">Check-in</th><th className="th">Check-out</th>
@@ -279,7 +279,7 @@ function Monthly() {
         </div>
         <p className="text-[12px] text-ink-3">Click a cell to cycle P → A → HD → PL → UL → clear</p>
       </div>
-      <div className="overflow-x-auto">
+      <div className="table-scroll overflow-auto">
         <table className="text-[12px]">
           <thead><tr>
             <th className="th sticky left-0 z-10 min-w-[200px]">Employee</th>

@@ -63,7 +63,7 @@ export default function Firms() {
             body={q ? "Try a different search." : "Create your first firm to give its HR team a payroll workspace."}
             action={!q && <Button icon={<Plus className="size-4" />} onClick={() => setOpen(true)}>New firm</Button>} />
         ) : (
-          <div className="overflow-x-auto">
+          <div className="table-scroll overflow-auto">
             <table className="w-full min-w-[760px]">
               <thead><tr>
                 <th className="th">Firm</th><th className="th">HR login</th><th className="th text-right">Employees</th>

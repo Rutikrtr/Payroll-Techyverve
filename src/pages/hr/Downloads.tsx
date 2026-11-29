@@ -97,15 +97,26 @@ export default function Downloads() {
   });
   /** Monthly-input rows for the chosen head (or all), only employees who have an amount. Columns fit the head type. */
   async function inputsData() {
-    const [{ data: rows }, { data: emps }] = await Promise.all([
+    const [{ data: typed }, { data: emps }, { data: ha }] = await Promise.all([
       supabase.from("monthly_inputs").select("employee_id, head_id, amount, meta").eq("month", month),
-      supabase.from("employees").select("id, emp_code, full_name, name_mr"),
+      supabase.from("employees").select("id, emp_code, full_name, name_mr, status"),
+      supabase.from("employee_head_amounts").select("employee_id, head_id, amount"),
     ]);
     const heads = new Map((settings?.custom_components ?? []).map((c) => [c.id, c.name]));
+    // Regular heads shown on Monthly inputs (e.g. Loan): the usual amount counts unless one was typed for this month.
+    const rows = [...(typed ?? [])];
+    const has = new Set(rows.map((r) => `${r.employee_id}:${r.head_id}`));
+    const active = new Set((emps ?? []).filter((e) => e.status === "active").map((e) => e.id));
+    for (const c of (settings?.custom_components ?? []).filter((c) => c.calc !== "monthly" && onMonthlyPage(c)))
+      for (const e of active) {
+        if (has.has(`${e}:${c.id}`)) continue;
+        const amt = c.calc === "per_employee" ? Number((ha ?? []).find((a) => a.employee_id === e && a.head_id === c.id)?.amount ?? 0) : c.calc === "fixed" ? Number(c.value) || 0 : 0;
+        if (amt > 0) rows.push({ employee_id: e, head_id: c.id, amount: amt, meta: {} });
+      }
     const who = new Map((emps ?? []).map((e) => [e.id, e]));
     const name = miHead ? heads.get(miHead) ?? miHead : "";
     const kind = /travel|प्रवास/i.test(name) ? "travel" : /cash|कॅश/i.test(name) ? "cash" : miHead ? "amount" : "all";
-    const list = (rows ?? []).filter((r) => (!branch || branchOf.get(r.employee_id) === branch) && (!miHead || r.head_id === miHead) && Number(r.amount) > 0)
+    const list = rows.filter((r) => (!branch || branchOf.get(r.employee_id) === branch) && (!miHead || r.head_id === miHead) && Number(r.amount) > 0)
       .sort((a, b) => (branchOf.get(a.employee_id) ?? "").localeCompare(branchOf.get(b.employee_id) ?? "") || String(who.get(a.employee_id)?.emp_code).localeCompare(String(who.get(b.employee_id)?.emp_code), undefined, { numeric: true }));
     const base = (r: (typeof list)[number]) => { const e = who.get(r.employee_id); return [e?.emp_code ?? "", e?.full_name ?? "", branchOf.get(r.employee_id) ?? ""]; };
     const m = (r: (typeof list)[number]) => (r.meta ?? {}) as Record<string, unknown>;

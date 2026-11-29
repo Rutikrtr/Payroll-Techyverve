@@ -89,7 +89,7 @@ export default function Requests() {
 
         {tab === "leave" ? (
           leaves === null ? <Skeleton className="m-4 h-40" /> : leaveList.length === 0 ? <Empty icon={<CalendarCheck className="size-6" />} title="No leave requests here" body="New requests from employees appear here." /> : (
-            <div className="overflow-x-auto"><table className="w-full min-w-[760px]">
+            <div className="table-scroll overflow-auto"><table className="w-full min-w-[760px]">
               <thead><tr><th className="th">Employee</th><th className="th">Dates</th><th className="th">Type</th><th className="th">Reason</th><th className="th">Status</th><th className="th w-48 text-right">Action</th></tr></thead>
               <tbody>{leaveList.map((l) => (
                 <tr key={l.id} className="hover:bg-canvas/60">
@@ -111,7 +111,7 @@ export default function Requests() {
           )
         ) : (
           claims === null ? <Skeleton className="m-4 h-40" /> : claimList.length === 0 ? <Empty icon={<ReceiptIndianRupee className="size-6" />} title="No claims here" body="New expense claims from employees appear here." /> : (
-            <div className="overflow-x-auto"><table className="w-full min-w-[760px]">
+            <div className="table-scroll overflow-auto"><table className="w-full min-w-[760px]">
               <thead><tr><th className="th">Employee</th><th className="th">Date</th><th className="th">Type</th><th className="th text-right">Amount</th><th className="th">Details</th><th className="th">Status</th><th className="th w-48 text-right">Action</th></tr></thead>
               <tbody>{claimList.map((c) => (
                 <tr key={c.id} className="hover:bg-canvas/60">

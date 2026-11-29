@@ -125,7 +125,7 @@ export default function Employees() {
           : list.length === 0 ? <Empty icon={<Users className="size-6" />} title={q ? "No matches" : "No employees yet"} body={q ? "Try another search." : "Add your first employee with their salary structure."}
             action={!q && <Button icon={<Plus className="size-4" />} onClick={openNew}>Add employee</Button>} />
           : (
-            <div className="overflow-x-auto">
+            <div className="table-scroll overflow-auto">
               <table className="w-full min-w-[820px]">
                 <thead><tr><th className="th">Employee</th><th className="th">{multi ? "Branch" : "Department"}</th><th className="th">App login</th><th className="th">Joined</th><th className="th text-right">Monthly gross</th><th className="th">Statutory</th><th className="th">Status</th><th className="th w-12" /></tr></thead>
                 <tbody>
