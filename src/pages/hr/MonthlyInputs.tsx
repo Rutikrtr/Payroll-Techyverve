@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { CalendarClock, ChevronLeft, ChevronRight, Copy, Lock, Plus, Save, Search, Trash2 } from "lucide-react";
+import { Banknote, CalendarClock, Car, ChevronLeft, ChevronRight, Copy, Lock, Minus, Plus, Save, Search, Trash2 } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import { useAuth } from "../../lib/auth";
 import { useEmployees, useSettings } from "../../lib/hooks";
@@ -36,6 +36,7 @@ export default function MonthlyInputs() {
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
   const [slabsOpen, setSlabsOpen] = useState(false);
+  const [open, setOpen] = useState<string | null>(null);
 
   const branchName = (id: string | null | undefined) => branches.find((b) => b.id === id)?.name ?? "";
   const heads = useMemo(() => (settings?.custom_components ?? []).filter(onMonthlyPage), [settings]);
@@ -129,6 +130,13 @@ export default function MonthlyInputs() {
   const total = (h: CustomComponent) => list.reduce((t, e) => t + (grid?.[e.id]?.[h.id]?.amount ?? 0), 0);
   const filled = grid ? list.filter((e) => heads.some((h) => (grid[e.id]?.[h.id]?.amount ?? 0) > 0)).length : 0;
   const num = "input num h-9 px-2 text-right";
+  const cur = heads.find((h) => h.id === open) ?? null;
+  const shown = cur ? [cur] : [];
+  const count = (h: CustomComponent) => list.filter((e) => (grid?.[e.id]?.[h.id]?.amount ?? 0) > 0).length;
+  const help = (h: CustomComponent) => modeOf(h) === "travel"
+    ? "Amount = KM one way × 2 × days × ₹ per km. “To” is the employee's branch unless you change it. The rate comes from Travel rates unless you type an own rate. KM and rate are remembered for next month."
+    : modeOf(h) === "cash" ? "Amount = days × ₹ per day. The rate is remembered for next month."
+    : h.calc === "monthly" ? "Type this month's amount. Leave empty for nothing." : "Type an amount only to change it for this month. Empty = the employee's usual amount.";
 
   if (settings && !heads.length) {
     return (<>
@@ -148,16 +156,38 @@ export default function MonthlyInputs() {
             <span className="min-w-[130px] text-center text-[14px] font-medium">{monthLabel(month)}</span>
             <IconButton label="Next month" disabled={month >= shift(firstOfMonth(), 1)} onClick={() => setMonth(shift(month, 1))}><ChevronRight className="size-4" /></IconButton>
           </div>
-          {heads.some((h) => modeOf(h) === "travel") && <Button variant="secondary" onClick={() => setSlabsOpen(true)}>Travel rates</Button>}
+          {cur && modeOf(cur) === "travel" && <Button variant="secondary" onClick={() => setSlabsOpen(true)}>Travel rates</Button>}
           <Button variant="secondary" icon={<Copy className="size-4" />} disabled={locked} onClick={copyLast}>Copy last month</Button>
           <Button icon={<Save className="size-4" />} disabled={!dirty || locked} loading={busy} onClick={save}>Save</Button>
         </>} />
 
       {locked && <div className="mb-4 flex items-center gap-2 rounded-xl bg-amber-50 px-4 py-3 text-[13px] text-amber-800 ring-1 ring-amber-200"><Lock className="size-4" />Payroll for {monthLabel(month)} is finalized, so these amounts are locked. Reopen the payroll to change them.</div>}
 
-      <div className="mb-4 grid gap-3 sm:grid-cols-[repeat(auto-fit,minmax(180px,1fr))]">
-        <div className="card p-4"><div className="text-[12px] text-ink-3">Employees filled</div><div className="num mt-1 font-display text-[22px] font-medium">{filled}<span className="text-[14px] text-ink-4"> / {list.length}</span></div></div>
-        {heads.map((h) => <div key={h.id} className="card p-4"><div className="text-[12px] text-ink-3">{h.name}</div><div className="num mt-1 font-display text-[22px] font-medium">{money(total(h))}</div><div className="text-[11px] text-ink-4">{h.kind === "earning" ? "Added to pay" : "Deducted"}</div></div>)}
+      {!cur ? (<>
+        <p className="mb-3 text-[13px] text-ink-3">Choose an allowance or deduction to enter amounts for {monthLabel(month)}.</p>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {heads.map((h) => (
+            <button key={h.id} type="button" onClick={() => setOpen(h.id)}
+              className="card group flex cursor-pointer items-center gap-4 p-4 text-left transition-all hover:-translate-y-0.5 hover:ring-2 hover:ring-wine-300">
+              <div className={`flex size-11 shrink-0 items-center justify-center rounded-xl ${h.kind === "earning" ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"}`}>
+                {modeOf(h) === "travel" ? <Car className="size-5" /> : modeOf(h) === "cash" ? <Banknote className="size-5" /> : h.kind === "earning" ? <Plus className="size-5" /> : <Minus className="size-5" />}
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="truncate font-medium">{h.name}</div>
+                <div className="text-[12px] text-ink-3">{h.kind === "earning" ? "Added to pay" : "Deducted"} · {grid ? count(h) : "…"} of {list.length} filled</div>
+                <div className="num mt-0.5 font-display text-[18px] font-medium">{money(total(h))}</div>
+              </div>
+              <ChevronRight className="size-5 text-ink-4 transition-transform group-hover:translate-x-0.5" />
+            </button>
+          ))}
+        </div>
+      </>) : (<>
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <Button size="sm" variant="secondary" icon={<ChevronLeft className="size-4" />} onClick={() => setOpen(null)}>All allowances</Button>
+        <div className="flex flex-wrap gap-1 rounded-lg bg-canvas p-1 ring-1 ring-line">
+          {heads.map((h) => <button key={h.id} type="button" onClick={() => setOpen(h.id)} className={`cursor-pointer rounded-md px-3 py-1 text-[13px] ${h.id === open ? "bg-white font-medium text-wine-800 shadow-sm" : "text-ink-3 hover:text-ink"}`}>{h.name}</button>)}
+        </div>
+        <span className="ml-auto text-[13px] text-ink-3">{count(cur)} filled · <b className="num text-ink">{money(total(cur))}</b></span>
       </div>
 
       <div className="card overflow-hidden">
@@ -168,14 +198,14 @@ export default function MonthlyInputs() {
         </div>
         {!grid ? <Skeleton className="m-4 h-64" /> : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[900px]">
+            <table className="w-full min-w-[560px]">
               <thead>
                 <tr>
                   <th className="th sticky left-0 z-10 min-w-[220px]" rowSpan={2}>Employee</th>
-                  {heads.map((h) => <th key={h.id} className="th border-l border-line text-center" colSpan={modeOf(h) === "travel" ? 6 : modeOf(h) === "cash" ? 3 : 1}>{h.name} {h.kind === "deduction" && <Badge tone="bad">Deduction</Badge>}</th>)}
+                  {shown.map((h) => <th key={h.id} className="th border-l border-line text-center" colSpan={modeOf(h) === "travel" ? 6 : modeOf(h) === "cash" ? 3 : 1}>{h.name} {h.kind === "deduction" && <Badge tone="bad">Deduction</Badge>}</th>)}
                 </tr>
                 <tr>
-                  {heads.flatMap((h) => modeOf(h) === "travel"
+                  {shown.flatMap((h) => modeOf(h) === "travel"
                     ? [<th key={h.id + "f"} className="th border-l border-line">From</th>, <th key={h.id + "t"} className="th">To</th>, <th key={h.id + "k"} className="th text-right">KM one way</th>, <th key={h.id + "d"} className="th text-right">Days</th>, <th key={h.id + "r"} className="th text-right">₹ / km</th>, <th key={h.id + "a"} className="th text-right">Amount</th>]
                     : modeOf(h) === "cash"
                     ? [<th key={h.id + "d"} className="th border-l border-line text-right">Days</th>, <th key={h.id + "r"} className="th text-right">₹ / day</th>, <th key={h.id + "a"} className="th text-right">Amount</th>]
@@ -189,7 +219,7 @@ export default function MonthlyInputs() {
                       <div className="truncate font-medium" title={e.full_name}>{e.full_name}</div>
                       <div className="text-[12px] text-ink-3">{e.emp_code}{e.name_mr ? ` · ${e.name_mr}` : ""}</div>
                     </td>
-                    {heads.flatMap((h) => {
+                    {shown.flatMap((h) => {
                       const c = grid[e.id]?.[h.id] ?? { amount: 0 };
                       const m = modeOf(h);
                       const amt = <td key={h.id + "a"} className={`td num text-right font-medium ${m === "amount" ? "border-l border-line" : ""}`}>
@@ -214,8 +244,9 @@ export default function MonthlyInputs() {
             </table>
           </div>
         )}
-        <p className="border-t border-line p-3 text-[12px] text-ink-3">Travel = KM one way × 2 × days × rate per km ("To" is the employee's branch unless you change it) (rate comes from the slab unless you type an own rate). Cashier = days × rate per day. Each employee's KM and rate are remembered for next month.</p>
+        <p className="border-t border-line p-3 text-[12px] text-ink-3">{help(cur)}</p>
       </div>
+      </>)}
 
       <Modal open={slabsOpen} onClose={() => setSlabsOpen(false)} title="Travel allowance rates" description="Rate per km by one-way distance."
         footer={<><Button variant="secondary" onClick={() => setSlabsOpen(false)}>Close</Button><Button loading={busy} onClick={async () => {
