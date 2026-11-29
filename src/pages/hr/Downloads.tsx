@@ -6,7 +6,7 @@ import { useSettings } from "../../lib/hooks";
 import { hasFeature } from "../../lib/features";
 import { Badge, Button, IconButton, Modal, PageHeader, Skeleton, useToast } from "../../components/ui";
 import { firstOfMonth, money, monthLabel, parseYmd, ymd } from "../../lib/format";
-import { buildRegister, downloadRegisterXlsx } from "../../lib/register";
+import { buildRegister, downloadRegisterXlsx, registerXlsxBytes } from "../../lib/register";
 import { buildEcr, buildSheet, currentFy, esiOf, tdsOf, downloadBankFile, downloadBlob, downloadEsi, downloadTdsRegister, fyLabel, fyMonths } from "../../lib/exports";
 import { isStaleChunkError, reloadForNewVersion } from "../../lib/staleChunk";
 import type { Payslip, PayrollRun, SlipTemplate } from "../../lib/types";
@@ -73,6 +73,21 @@ export default function Downloads() {
     if (!reg.rows.length) return toast("error", "No payslips for that selection.");
     await downloadRegisterXlsx(reg, `Salary-Register-${tag}.xlsx`);
     toast("ok", `Salary register downloaded (${reg.rows.length} employees)`);
+  });
+  /** One salary-register Excel per branch, packed in a single zip. */
+  const branchZip = () => go("zip", async () => {
+    const JSZip = (await import("jszip")).default;
+    const zip = new JSZip();
+    let files = 0;
+    for (const b of branches) {
+      const reg = buildRegister(slips, firm!, month, settings?.custom_components ?? [], (id) => branchOf.get(id) ?? "", b.name);
+      if (!reg.rows.length) continue;
+      zip.file(`Salary-Register-${month.slice(0, 7)}-${b.name.replace(/[^A-Za-z0-9]+/g, "-")}.xlsx`, await registerXlsxBytes(reg));
+      files++;
+    }
+    if (!files) return toast("error", "No payslips this month.");
+    downloadBlob(await zip.generateAsync({ type: "blob" }), "application/zip", `Salary-Registers-by-branch-${firm?.code}-${month.slice(0, 7)}.zip`);
+    toast("ok", `Downloaded ${files} branch files in one zip`);
   });
   const bank = () => go("bank", async () => {
     const r = await downloadBankFile(picked, `Salary ${monthLabel(month)}`, `Bank-Transfer-${tag}.xlsx`);
@@ -173,11 +188,14 @@ export default function Downloads() {
             <Row icon={<Table2 />} title="Salary sheet" format="PDF" desc="Branch-wise, all pay heads, totals">
               {V(() => pdf(`/app/sheet/${month}${q}`))}{D("PDF", () => pdf(`/app/sheet/${month}${q}${q ? "&" : "?"}print=1`))}
             </Row>
-            {branches.length > 1 && !branch && (
+            {branches.length > 1 && !branch && (<>
               <Row icon={<Table2 />} title="Branch-wise salary sheets" format="PDF" desc="Every branch on its own page with its own total">
                 {V(() => pdf(`/app/sheet/${month}?split=1`))}{D("PDF", () => pdf(`/app/sheet/${month}?split=1&print=1`))}
               </Row>
-            )}
+              <Row icon={<FileSpreadsheet />} title="Branch-wise files" format="ZIP · Excel" desc="A separate salary register file for each branch">
+                {V(() => pdf(`/app/sheet/${month}?split=1`))}{D("ZIP", branchZip, "zip")}
+              </Row>
+            </>)}
             <Row icon={<FileSpreadsheet />} title="Salary register" format="Excel" desc="Same sheet as Excel">
               {V(() => pdf(`/app/sheet/${month}${q}`))}{D("Excel", register, "reg")}
             </Row>

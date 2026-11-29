@@ -185,6 +185,11 @@ export async function buildRegisterWorkbook(reg: Register) {
   return wb;
 }
 
+/** Workbook bytes, for packing several registers (e.g. one per branch) into a zip. */
+export async function registerXlsxBytes(reg: Register) {
+  return (await buildRegisterWorkbook(reg)).xlsx.writeBuffer();
+}
+
 export async function downloadRegisterXlsx(reg: Register, fileName: string) {
   const buf = await (await buildRegisterWorkbook(reg)).xlsx.writeBuffer();
   const url = URL.createObjectURL(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
