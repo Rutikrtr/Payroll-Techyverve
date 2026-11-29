@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { Capacitor } from "@capacitor/core";
 import type { Session } from "@supabase/supabase-js";
-import { supabase } from "./supabase";
+import { linkThisDevice, restoreDeviceLogin, supabase } from "./supabase";
 import type { Firm, Profile, Role } from "./types";
 
 /** Landing page for each role. */
@@ -28,6 +29,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!s) { setProfile(null); setFirm(null); setLoading(false); return; }
     const { data: p } = await supabase.from("profiles").select("*").eq("id", s.user.id).maybeSingle();
     setProfile(p);
+    if (p?.role === "employee" && Capacitor.isNativePlatform()) linkThisDevice();
     if (p?.firm_id) {
       const { data: f } = await supabase.from("firms").select("*").eq("id", p.firm_id).maybeSingle();
       setFirm(f);
@@ -36,7 +38,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => load(data.session));
+    supabase.auth.getSession().then(async ({ data }) => {
+      // Android app reinstalled on the same phone: sign the employee back in if the phone is still linked.
+      if (!data.session && Capacitor.isNativePlatform() && await restoreDeviceLogin()) {
+        const { data: again } = await supabase.auth.getSession();
+        return load(again.session);
+      }
+      load(data.session);
+    });
     // Supabase re-emits SIGNED_IN on tab focus and TOKEN_REFRESHED hourly. Only a change of
     // user should reload the profile; otherwise just swap the session so the UI never remounts.
     let currentUser: string | undefined;

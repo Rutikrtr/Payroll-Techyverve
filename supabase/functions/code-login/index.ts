@@ -26,11 +26,12 @@ Deno.serve(async (req) => {
   const url = Deno.env.get("SUPABASE_URL")!;
   const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
-  let loginId = "", code = "";
+  let loginId = "", code = "", deviceId = "";
   try {
     const body = await req.json();
     loginId = String(body.login_id ?? "").trim().toLowerCase();
     code = String(body.code ?? "").replace(/\D/g, "");
+    deviceId = String(body.device_id ?? "").trim().slice(0, 200);
   } catch { return json({ error: "Bad request" }, 400); }
   if (!loginId || code.length !== 6) return json({ error: "Enter your login ID and the 6-digit code" }, 400);
 
@@ -69,6 +70,12 @@ Deno.serve(async (req) => {
   const anon = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, { auth: { persistSession: false } });
   const { data: s, error: vErr } = await anon.auth.verifyOtp({ token_hash: link.properties.hashed_token, type: "magiclink" });
   if (vErr || !s.session) return json({ error: "Could not sign in. Try again." }, 500);
+
+  // Android app: remember this phone so a reinstall on it signs the employee straight back in.
+  if (deviceId.length >= 8) {
+    await admin.from("device_bindings").delete().eq("device_hash", await sha256(`device:${deviceId}`));
+    await admin.from("device_bindings").upsert({ employee_id: p.employee_id, user_id: p.id, device_hash: await sha256(`device:${deviceId}`), created_at: new Date().toISOString(), last_used_at: new Date().toISOString() });
+  }
 
   return json({ access_token: s.session.access_token, refresh_token: s.session.refresh_token });
 });

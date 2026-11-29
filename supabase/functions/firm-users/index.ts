@@ -58,6 +58,8 @@ Deno.serve(async (req) => {
       .upsert({ employee_id: employeeId, code_hash: await sha256(`${employeeId}:${code}`), expires_at: expires, attempts: 0 });
     if (error) throw error;
     await admin.rpc("revoke_user_sessions", { p_user: userId });
+    await admin.from("device_bindings").delete().eq("employee_id", employeeId); // the old phone can't sign back in
+    await admin.from("device_unlinks").upsert({ employee_id: employeeId, at: new Date().toISOString() });
     return { code, expires_at: expires };
   }
 
@@ -127,6 +129,8 @@ Deno.serve(async (req) => {
         if (!p) return json({ error: "Login not found" }, 404);
         await admin.rpc("revoke_user_sessions", { p_user: p.id });
         await admin.from("login_codes").delete().eq("employee_id", body.employee_id);
+        await admin.from("device_bindings").delete().eq("employee_id", body.employee_id);
+        await admin.from("device_unlinks").upsert({ employee_id: body.employee_id, at: new Date().toISOString() });
         return json({ ok: true });
       }
 
@@ -136,6 +140,8 @@ Deno.serve(async (req) => {
         if (!p) return json({ error: "Login not found" }, 404);
         await admin.auth.admin.deleteUser(p.id);
         await admin.from("login_codes").delete().eq("employee_id", body.employee_id);
+        await admin.from("device_bindings").delete().eq("employee_id", body.employee_id);
+        await admin.from("device_unlinks").upsert({ employee_id: body.employee_id, at: new Date().toISOString() });
         return json({ ok: true });
       }
 
