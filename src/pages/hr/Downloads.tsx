@@ -27,6 +27,7 @@ export default function Downloads() {
   const [tpl, setTpl] = useState<SlipTemplate | "">("");
   const [fy, setFy] = useState(currentFy());
   const [busy, setBusy] = useState("");
+  const [miHead, setMiHead] = useState("");
 
   useEffect(() => {
     (async () => {
@@ -92,23 +93,37 @@ export default function Downloads() {
     const n = await downloadTdsRegister((data as never) ?? [], fy, firm?.name ?? "", `TDS-Register-${firm?.code}-${fyLabel(fy).replace(/\s/g, "")}.xlsx`);
     toast(n ? "ok" : "error", n ? `TDS register downloaded (${n} employees)` : `No finalized payroll in ${fyLabel(fy)}.`);
   });
-  const allowances = () => go("mi", async () => {
+  /** Monthly-input rows for the chosen head (or all), only employees who have an amount. Columns fit the head type. */
+  async function inputsData() {
     const [{ data: rows }, { data: emps }] = await Promise.all([
       supabase.from("monthly_inputs").select("employee_id, head_id, amount, meta").eq("month", month),
-      supabase.from("employees").select("id, emp_code, full_name"),
+      supabase.from("employees").select("id, emp_code, full_name, name_mr"),
     ]);
     const heads = new Map((settings?.custom_components ?? []).map((c) => [c.id, c.name]));
     const who = new Map((emps ?? []).map((e) => [e.id, e]));
-    const list = (rows ?? []).filter((r) => !branch || branchOf.get(r.employee_id) === branch)
-      .map((r) => { const e = who.get(r.employee_id); const m = (r.meta ?? {}) as Record<string, unknown>; return [e?.emp_code ?? "", e?.full_name ?? "", branchOf.get(r.employee_id) ?? "", heads.get(r.head_id) ?? r.head_id, String(m.from ?? ""), String(m.to ?? ""), Number(m.km ?? 0) || "", Number(m.days ?? 0) || "", Number(m.rate ?? 0) || "", Number(r.amount)]; })
-      .sort((a, b) => String(a[0]).localeCompare(String(b[0]), undefined, { numeric: true }));
-    if (!list.length) return toast("error", `Nothing entered on Monthly inputs for ${monthLabel(month)}.`);
-    const buf = await buildSheet(`Monthly inputs — ${monthLabel(month)}`, [
-      { header: "Emp code", width: 10 }, { header: "Name", width: 28 }, { header: "Branch", width: 18 }, { header: "Head", width: 18 }, { header: "From", width: 14 }, { header: "To", width: 14 },
-      { header: "KM one way", width: 10 }, { header: "Days", width: 7 }, { header: "Rate", width: 8 }, { header: "Amount", width: 12, money: true },
-    ], list, { total: true });
-    downloadBlob(buf, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", `Monthly-Inputs-${tag}.xlsx`);
-    toast("ok", `Monthly inputs downloaded (${list.length} rows)`);
+    const name = miHead ? heads.get(miHead) ?? miHead : "";
+    const kind = /travel|प्रवास/i.test(name) ? "travel" : /cash|कॅश/i.test(name) ? "cash" : miHead ? "amount" : "all";
+    const list = (rows ?? []).filter((r) => (!branch || branchOf.get(r.employee_id) === branch) && (!miHead || r.head_id === miHead) && Number(r.amount) > 0)
+      .sort((a, b) => (branchOf.get(a.employee_id) ?? "").localeCompare(branchOf.get(b.employee_id) ?? "") || String(who.get(a.employee_id)?.emp_code).localeCompare(String(who.get(b.employee_id)?.emp_code), undefined, { numeric: true }));
+    const base = (r: (typeof list)[number]) => { const e = who.get(r.employee_id); return [e?.emp_code ?? "", e?.full_name ?? "", branchOf.get(r.employee_id) ?? ""]; };
+    const m = (r: (typeof list)[number]) => (r.meta ?? {}) as Record<string, unknown>;
+    const n = (v: unknown) => Number(v ?? 0) || "";
+    const spec = kind === "travel"
+      ? { cols: ["Code", "Name", "Branch", "From", "To", "KM one way", "Days", "Total KM", "₹ / km", "Amount"], widths: [10, 28, 18, 14, 16, 10, 7, 10, 8, 12],
+          row: (r: (typeof list)[number]) => [...base(r), String(m(r).from ?? ""), String(m(r).to ?? branchOf.get(r.employee_id) ?? ""), n(m(r).km), n(m(r).days), Number(m(r).km) && Number(m(r).days) ? Number(m(r).km) * 2 * Number(m(r).days) : "", n(m(r).rate), Number(r.amount)] }
+      : kind === "cash"
+      ? { cols: ["Code", "Name", "Branch", "Days", "₹ / day", "Amount"], widths: [10, 28, 18, 8, 9, 12], row: (r: (typeof list)[number]) => [...base(r), n(m(r).days), n(m(r).rate), Number(r.amount)] }
+      : kind === "amount"
+      ? { cols: ["Code", "Name", "Branch", "Amount"], widths: [10, 28, 18, 12], row: (r: (typeof list)[number]) => [...base(r), Number(r.amount)] }
+      : { cols: ["Code", "Name", "Branch", "Head", "Days", "KM", "Rate", "Amount"], widths: [10, 28, 18, 18, 7, 8, 8, 12], row: (r: (typeof list)[number]) => [...base(r), heads.get(r.head_id) ?? r.head_id, n(m(r).days), n(m(r).km), n(m(r).rate), Number(r.amount)] };
+    return { title: `${name || "Monthly inputs"} — ${monthLabel(month)}${branch ? ` — ${branch}` : ""}`, file: (name || "Monthly-Inputs").replace(/[^A-Za-z0-9]+/g, "-"), ...spec, rows: list.map(spec.row) };
+  }
+  const allowances = () => go("mi", async () => {
+    const d = await inputsData();
+    if (!d.rows.length) return toast("error", `No ${d.file.replace(/-/g, " ").toLowerCase()} entered for ${monthLabel(month)}.`);
+    const buf = await buildSheet(d.title, d.cols.map((c, i) => ({ header: c, width: d.widths[i], money: c === "Amount" })), d.rows, { total: true });
+    downloadBlob(buf, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", `${d.file}-${tag}.xlsx`);
+    toast("ok", `${d.title} downloaded (${d.rows.length} employees)`);
   });
 
   // ---- "View" previews (a quick table in a popup) ----
@@ -119,16 +134,8 @@ export default function Downloads() {
   const viewEsi = () => setView({ title: `ESI · ${monthLabel(month)}`, cols: ["Code", "Name", "IP number", "Days", "Gross", "ESI"],
     rows: picked.filter((s) => esiOf(s) > 0).map((s) => [s.snapshot.employee.emp_code, s.snapshot.employee.full_name, s.snapshot.employee.esi_number ?? "—", s.snapshot.attendance.paid_days, money(Number(s.gross)), money(esiOf(s))]) });
   const viewInputs = () => go("vmi", async () => {
-    const [{ data: rows }, { data: emps }] = await Promise.all([
-      supabase.from("monthly_inputs").select("employee_id, head_id, amount, meta").eq("month", month),
-      supabase.from("employees").select("id, emp_code, full_name"),
-    ]);
-    const heads = new Map((settings?.custom_components ?? []).map((c) => [c.id, c.name]));
-    const who = new Map((emps ?? []).map((e) => [e.id, e]));
-    setView({ title: `Monthly inputs · ${monthLabel(month)}`, cols: ["Code", "Name", "Head", "Days", "KM", "Rate", "Amount"],
-      rows: (rows ?? []).filter((r) => !branch || branchOf.get(r.employee_id) === branch)
-        .map((r) => { const e = who.get(r.employee_id); const m = (r.meta ?? {}) as Record<string, unknown>; return [e?.emp_code ?? "", e?.full_name ?? "", heads.get(r.head_id) ?? r.head_id, Number(m.days ?? 0) || "", Number(m.km ?? 0) || "", Number(m.rate ?? 0) || "", money(Number(r.amount))]; })
-        .sort((a, b) => String(a[0]).localeCompare(String(b[0]), undefined, { numeric: true })) });
+    const d = await inputsData();
+    setView({ title: d.title, cols: d.cols, rows: d.rows.map((r) => r.map((v, i) => (d.cols[i] === "Amount" && typeof v === "number" ? money(v) : v))) });
   });
   const viewTds = () => go("vtds", async () => {
     const { data } = await supabase.from("payslips").select("employee_id, snapshot, gross, payroll_runs!inner(status)").in("month", fyMonths(fy)).eq("payroll_runs.status", "finalized");
@@ -166,6 +173,11 @@ export default function Downloads() {
             <Row icon={<Table2 />} title="Salary sheet" format="PDF" desc="Branch-wise, all pay heads, totals">
               {V(() => pdf(`/app/sheet/${month}${q}`))}{D("PDF", () => pdf(`/app/sheet/${month}${q}${q ? "&" : "?"}print=1`))}
             </Row>
+            {branches.length > 1 && !branch && (
+              <Row icon={<Table2 />} title="Branch-wise salary sheets" format="PDF" desc="Every branch on its own page with its own total">
+                {V(() => pdf(`/app/sheet/${month}?split=1`))}{D("PDF", () => pdf(`/app/sheet/${month}?split=1&print=1`))}
+              </Row>
+            )}
             <Row icon={<FileSpreadsheet />} title="Salary register" format="Excel" desc="Same sheet as Excel">
               {V(() => pdf(`/app/sheet/${month}${q}`))}{D("Excel", register, "reg")}
             </Row>
@@ -175,7 +187,10 @@ export default function Downloads() {
               </select>}>
               {V(() => pdf(slipUrl()))}{D("PDF", () => pdf(slipUrl(true)))}
             </Row>
-            <Row icon={<ReceiptIndianRupee />} title="Monthly inputs" format="Excel" desc="Cashier, travel, other monthly amounts">
+            <Row icon={<ReceiptIndianRupee />} title="Monthly inputs" format="Excel" desc="Only employees with an amount"
+              extra={<select aria-label="Which monthly head" className="input h-7 w-auto py-0 text-[12px]" value={miHead} onChange={(e) => setMiHead(e.target.value)}>
+                <option value="">All heads (one file)</option>{(settings?.custom_components ?? []).filter((c) => c.calc === "monthly").map((c) => <option key={c.id} value={c.id}>{c.name} only</option>)}
+              </select>}>
               {V(viewInputs, "vmi", false)}{D("Excel", allowances, "mi", false)}
             </Row>
           </Group>

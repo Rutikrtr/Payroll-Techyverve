@@ -86,6 +86,57 @@ export default function SalarySheet() {
   const sum = (rows: RegisterRow[], f: (r: RegisterRow) => number) => rows.reduce((t, r) => t + f(r), 0);
   const all = groups.flatMap((g) => g.rows);
   let sr = 0;
+  const split = !!params.get("split") && groups.length > 1;
+  /** One sheet: heading, table and signatures for the given branch groups. */
+  const sheet = (gs: typeof groups, title: string | null, key: string) => (
+        <div key={key} className="sh sheet-page mx-auto max-w-[1600px] bg-white p-6 print:p-0">
+          <div className="mb-3 text-center">
+            <div className="text-[15px] font-bold">{settings?.slip_firm_name?.trim() || firm.legal_name || firm.name}</div>
+            {settings?.slip_firm_name?.trim() && <div className="text-[11px]">{firm.legal_name || firm.name}</div>}
+            <div className="mt-1 text-[12px] font-semibold">Salary sheet{marathi ? " / पगार पत्रक" : ""} — {monthLabel(month)}{title ? ` — ${title}` : ""}</div>
+          </div>
+          <table>
+            <thead><tr>
+              <th className="sh-th">Sr</th>
+              <th className="sh-th" style={{ minWidth: 150 }}>Employee{marathi && <span className="block font-normal opacity-75">कर्मचाऱ्याचे नाव</span>}</th>
+              <th className="sh-th">A/c No</th>
+              <th className="sh-th">Days{marathi && <span className="block font-normal opacity-75">दिवस</span>}</th>
+              {fixed.map((c) => head(c.key, c.label))}
+              <th className="sh-th">Gross{marathi && <span className="block font-normal opacity-75">एकुण</span>}</th>
+              {variable.map((c) => head(c.key, c.label))}
+              <th className="sh-th">Earnings{marathi && <span className="block font-normal opacity-75">मिळकत</span>}</th>
+              {deds.map((c) => head(c.key, c.label))}
+              <th className="sh-th">Total ded.{marathi && <span className="block font-normal opacity-75">कपात</span>}</th>
+              <th className="sh-th">Net pay{marathi && <span className="block font-normal opacity-75">निव्वळ</span>}</th>
+            </tr></thead>
+            <tbody>
+              {gs.map((g) => (
+                <FragmentRows key={g.name}>
+                  {gs.length > 1 && <tr className="br"><td colSpan={4 + fixed.length + 1 + variable.length + 1 + deds.length + 2} className="sh-td">{g.name}</td></tr>}
+                  {g.rows.map((r) => {
+                    sr++;
+                    const info = emp.get(r.id);
+                    return (
+                      <tr key={r.empCode}>
+                        <td className="sh-td">{sr}</td>
+                        <td className="sh-td l"><b>{r.name}</b>{info?.mr && <span className="block">{info.mr}</span>}<span className="block text-[8px] text-[#7a6b71]">{r.empCode}</span></td>
+                        <td className="sh-td">{info?.ac ?? ""}</td>
+                        <td className="sh-td">{r.days}</td>
+                        {numCells([], r)}
+                      </tr>
+                    );
+                  })}
+                  {gs.length > 1 && <tr className="tot"><td className="sh-td l" colSpan={4}>Total — {g.name} ({g.rows.length})</td>{numCells(g.rows)}</tr>}
+                </FragmentRows>
+              ))}
+              {gs.length > 1 && <tr className="grand"><td className="sh-td l" colSpan={4}>Grand total ({gs.flatMap((g) => g.rows).length})</td>{numCells(gs.flatMap((g) => g.rows))}</tr>}
+            </tbody>
+          </table>
+          <div className="mt-10 flex justify-between px-6 text-[10px]">
+            {["Prepared by", "Checked by", "Manager", "Chief Executive Officer"].map((x) => <div key={x} className="text-center"><div className="mb-1 h-8 w-40 border-b border-[#1a1216]" />{x}</div>)}
+          </div>
+        </div>
+  );
 
   const head = (key: string, label: string) => (
     <th key={key} className="sh-th">{SHORT[key] ?? label}{marathi && MR[key] && <span className="block font-normal opacity-75">{MR[key]}</span>}</th>
@@ -113,60 +164,15 @@ export default function SalarySheet() {
         .sh tr.tot td { background: #faf3f5; font-weight: 600; }
         .sh tr.grand td { background: #3d0e1f; color: #fff; font-weight: 700; }
         .sh tbody tr { break-inside: avoid; }
+        .sheet-page + .sheet-page { break-before: page; margin-top: 24px; }
         @media print { .sh thead { display: table-header-group; } }
       `}</style>
       <div className="no-print sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-line bg-white/90 px-6 py-3 backdrop-blur">
-        <div><div className="font-medium">Salary sheet · {monthLabel(month)}{branchOnly ? ` · ${branchOnly}` : ""}</div><div className="text-[12px] text-ink-3">{all.length} employees · landscape A4{status !== "finalized" ? " · draft (not finalized)" : ""}</div></div>
+        <div><div className="font-medium">Salary sheet · {monthLabel(month)}{branchOnly ? ` · ${branchOnly}` : ""}{split ? " · branch-wise (one page per branch)" : ""}</div><div className="text-[12px] text-ink-3">{all.length} employees · landscape A4{status !== "finalized" ? " · draft (not finalized)" : ""}</div></div>
         <Button icon={<Printer className="size-4" />} onClick={() => window.print()} disabled={!all.length}>Download PDF</Button>
       </div>
       {!all.length ? <p className="p-10 text-center text-ink-3">No payroll for {monthLabel(month)} yet.</p> : (
-        <div className="sh mx-auto max-w-[1600px] bg-white p-6 print:p-0">
-          <div className="mb-3 text-center">
-            <div className="text-[15px] font-bold">{settings?.slip_firm_name?.trim() || firm.legal_name || firm.name}</div>
-            {settings?.slip_firm_name?.trim() && <div className="text-[11px]">{firm.legal_name || firm.name}</div>}
-            <div className="mt-1 text-[12px] font-semibold">Salary sheet{marathi ? " / पगार पत्रक" : ""} — {monthLabel(month)}{branchOnly ? ` — ${branchOnly}` : ""}</div>
-          </div>
-          <table>
-            <thead><tr>
-              <th className="sh-th">Sr</th>
-              <th className="sh-th" style={{ minWidth: 150 }}>Employee{marathi && <span className="block font-normal opacity-75">कर्मचाऱ्याचे नाव</span>}</th>
-              <th className="sh-th">A/c No</th>
-              <th className="sh-th">Days{marathi && <span className="block font-normal opacity-75">दिवस</span>}</th>
-              {fixed.map((c) => head(c.key, c.label))}
-              <th className="sh-th">Gross{marathi && <span className="block font-normal opacity-75">एकुण</span>}</th>
-              {variable.map((c) => head(c.key, c.label))}
-              <th className="sh-th">Earnings{marathi && <span className="block font-normal opacity-75">मिळकत</span>}</th>
-              {deds.map((c) => head(c.key, c.label))}
-              <th className="sh-th">Total ded.{marathi && <span className="block font-normal opacity-75">कपात</span>}</th>
-              <th className="sh-th">Net pay{marathi && <span className="block font-normal opacity-75">निव्वळ</span>}</th>
-            </tr></thead>
-            <tbody>
-              {groups.map((g) => (
-                <FragmentRows key={g.name}>
-                  {groups.length > 1 && <tr className="br"><td colSpan={4 + fixed.length + 1 + variable.length + 1 + deds.length + 2} className="sh-td">{g.name}</td></tr>}
-                  {g.rows.map((r) => {
-                    sr++;
-                    const info = emp.get(r.id);
-                    return (
-                      <tr key={r.empCode}>
-                        <td className="sh-td">{sr}</td>
-                        <td className="sh-td l"><b>{r.name}</b>{info?.mr && <span className="block">{info.mr}</span>}<span className="block text-[8px] text-[#7a6b71]">{r.empCode}</span></td>
-                        <td className="sh-td">{info?.ac ?? ""}</td>
-                        <td className="sh-td">{r.days}</td>
-                        {numCells([], r)}
-                      </tr>
-                    );
-                  })}
-                  {groups.length > 1 && <tr className="tot"><td className="sh-td l" colSpan={4}>Total — {g.name} ({g.rows.length})</td>{numCells(g.rows)}</tr>}
-                </FragmentRows>
-              ))}
-              <tr className="grand"><td className="sh-td l" colSpan={4}>Grand total ({all.length})</td>{numCells(all)}</tr>
-            </tbody>
-          </table>
-          <div className="mt-10 flex justify-between px-6 text-[10px]">
-            {["Prepared by", "Checked by", "Manager", "Chief Executive Officer"].map((x) => <div key={x} className="text-center"><div className="mb-1 h-8 w-40 border-b border-[#1a1216]" />{x}</div>)}
-          </div>
-        </div>
+        <>{split ? groups.map((g) => sheet([g], g.name, g.name)) : sheet(groups, branchOnly, "all")}</>
       )}
     </div>
   );
