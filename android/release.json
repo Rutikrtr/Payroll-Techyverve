@@ -1,4 +1,4 @@
 {
-  "notes": "New splash screen; this month card shows late marks, missed verifications and half days.",
+  "notes": "Late rule: some lates allowed, then each late is a half day.",
   "minVersionCode": 0
 }

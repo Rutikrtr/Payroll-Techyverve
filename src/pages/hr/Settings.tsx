@@ -123,7 +123,16 @@ export default function Settings() {
           )}
           <Card title="Late & half-day rules" description={myFirm?.shift_wise ? "Same for every shift." : undefined}>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              <Field label="Late marks per half-day cut" hint="0 disables the late penalty"><input min={0} {...num("lates_per_half_day")} /></Field>
+              <Field label="Late rule">
+                <select className="input" value={s.late_mode ?? "every"} onChange={(e) => up({ late_mode: e.target.value as FirmSettings["late_mode"] })}>
+                  <option value="every">Every few lates = half day</option>
+                  <option value="after">Some lates allowed, then each late = half day</option>
+                </select>
+              </Field>
+              <Field label={s.late_mode === "after" ? "Late marks allowed per month" : "Late marks per half-day cut"}
+                hint={s.late_mode === "after" ? `${s.lates_per_half_day || 0} allowed; late no. ${(s.lates_per_half_day || 0) + 1} onwards = half day each` : "0 disables the late penalty"}>
+                <input min={0} {...num("lates_per_half_day")} />
+              </Field>
               <Field label="Minimum hours for a full day" hint="QR check-out before this counts as a half day"><input min={0} max={24} step={0.5} {...num("half_day_min_hours")} /></Field>
               {hasFeature(myFirm, "mid_verify") && (
                 <Field label="Missed mid-shift verification" hint="Applied when payroll is calculated">

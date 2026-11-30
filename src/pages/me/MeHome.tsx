@@ -16,7 +16,7 @@ import MyRequests from "./MyRequests";
 import { hasFeature } from "../../lib/features";
 import { Badge, Button, cx, Empty, Skeleton, Tabs } from "../../components/ui";
 import { STATUS, useSettings } from "../../lib/hooks";
-import { dayKind } from "../../lib/payroll";
+import { dayKind, lateCuts } from "../../lib/payroll";
 import { daysInMonth, firstOfMonth, money, monthLabel, parseYmd, today, ymd } from "../../lib/format";
 import { applyMissedRule, missedEvery, missedLabel, verifyState, verifyWindow } from "../../lib/verify";
 import type { Attendance, Employee, Holiday, Payslip as Slip } from "../../lib/types";
@@ -183,10 +183,13 @@ function MonthWatch({ me, roster }: { me: Employee; roster: ReturnType<typeof us
   type Item = { label: string; value: number; note: string; warn: boolean };
   const items: Item[] = [];
   {
-    const cuts = perLate > 0 ? Math.floor(lates / perLate) : 0;
-    const left = perLate > 0 ? perLate - (lates % perLate) : 0;
-    items.push({ label: "Late", value: lates, warn: perLate > 0 && left === 1,
-      note: perLate <= 0 ? "No pay cut" : left === 1 ? "Next late = half-day cut" : `${left} more = half-day cut${cuts ? ` · ${cuts} cut` : ""}` });
+    const after = settings.late_mode === "after";
+    const cuts = lateCuts(settings, lates);
+    const left = after ? Math.max(0, perLate - lates) : perLate > 0 ? perLate - (lates % perLate) : 0;
+    items.push({ label: "Late", value: lates, warn: after ? left <= 1 : perLate > 0 && left === 1,
+      note: after
+        ? (left > 0 ? `${left} more allowed` : lates === perLate ? "Next late = half-day cut" : `Each late = half day · ${cuts} cut`)
+        : perLate <= 0 ? "No pay cut" : left === 1 ? "Next late = half-day cut" : `${left} more = half-day cut${cuts ? ` · ${cuts} cut` : ""}` });
   }
   if (verifyOn) {
     const every = missedEvery(settings);

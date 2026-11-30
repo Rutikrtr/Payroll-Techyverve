@@ -40,7 +40,7 @@ export type SlipTemplate = "classic" | "modern" | "compact";
 export interface FirmSettings {
   firm_id: string;
   weekly_offs: number[]; shift_start: string; shift_end: string; late_grace_minutes: number;
-  lates_per_half_day: number; half_day_min_hours: number; unmarked_as: "absent" | "present"; paid_leaves_per_month: number;
+  lates_per_half_day: number; /** every: each N lates = half day; after: first N free, then each late = half day */ late_mode?: "every" | "after"; half_day_min_hours: number; unmarked_as: "absent" | "present"; paid_leaves_per_month: number;
   lop_basis: "calendar" | "working" | "fixed30"; ot_enabled: boolean; ot_multiplier: number; standard_hours: number;
   pf_enabled: boolean; pf_rate: number; pf_wage_cap: number;
   esi_enabled: boolean; esi_rate: number; esi_threshold: number;

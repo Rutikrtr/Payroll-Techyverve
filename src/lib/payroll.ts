@@ -56,6 +56,16 @@ export function loanDue(loan: { emi: number; principal: number | null; start_mon
   return Math.max(0, Math.min(Number(loan.emi), Number(loan.principal) - recoveredBefore));
 }
 
+/**
+ * Half-day cuts for a month's late marks. "every": each N lates = one cut (3 → 3rd, 6th…).
+ * "after": the first N lates are allowed, then every late after that = one cut. N = 0 → no cut.
+ */
+export function lateCuts(s: { lates_per_half_day: number; late_mode?: string | null }, lates: number) {
+  const n = Number(s.lates_per_half_day) || 0;
+  if (n <= 0 && s.late_mode !== "after") return 0;
+  return s.late_mode === "after" ? Math.max(0, lates - Math.max(0, n)) : Math.floor(lates / n);
+}
+
 export function computeSlip(
   e: Employee, s: FirmSettings, month: string, rows: Attendance[], holidays: Holiday[], extras: SlipExtras = {},
 ): SlipSnapshot {
@@ -95,7 +105,7 @@ export function computeSlip(
   // With leave types, each type's quota is checked when the employee applies, so approved paid leave is paid in full.
   const allowance = (s.leave_types ?? []).length ? Infinity : rule.mode === "yearly" ? Math.max(0, rule.days - (extras.paidLeaveBefore ?? 0)) : rule.days;
   const excessLeave = Math.max(0, paidLeave - allowance);
-  const latePenalty = s.lates_per_half_day > 0 ? Math.floor(lates / s.lates_per_half_day) * 0.5 : 0;
+  const latePenalty = lateCuts(s, lates) * 0.5;
   const lop = Math.min(basis, absent + unpaid + halfDays * 0.5 + excessLeave + latePenalty + notEmployed);
   const paid = Math.max(0, basis - lop);
   const ratio = basis > 0 ? paid / basis : 0;
