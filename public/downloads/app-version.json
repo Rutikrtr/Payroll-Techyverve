@@ -1,6 +1,6 @@
 {
-  "versionCode": 19,
-  "versionName": "2.7.5",
+  "versionCode": 20,
+  "versionName": "2.7.6",
   "url": "https://payroll.techyverve.workers.dev/downloads/techyverve.apk",
   "notes": "Each shift can have its own mid-shift verification time.",
   "minVersionCode": 0
