@@ -1,6 +1,6 @@
 import { Suspense, useCallback, useEffect, useState, type ReactNode } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
-import { Building, Building2, CalendarCheck, CalendarClock, ChevronDown, Database, Download, Globe, FileText, ClipboardCheck, LayoutDashboard, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Settings, MessageSquareText, Users, X } from "lucide-react";
+import { Building, Building2, CalendarCheck, CalendarClock, ChevronDown, Database, Download, Globe, FileText, ClipboardCheck, LayoutDashboard, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Settings, MessageSquareText, Users, X, CalendarRange } from "lucide-react";
 import { useAuth } from "../lib/auth";
 import { supabase } from "../lib/supabase";
 import { useLive } from "../lib/live";
@@ -17,6 +17,7 @@ const adminNav: Item[] = [
 const hrNav: Item[] = [
   { to: "/app", label: "Dashboard", icon: <LayoutDashboard className="size-4" />, end: true },
   { to: "/app/attendance", label: "Attendance", icon: <CalendarCheck className="size-4" /> },
+  { to: "/app/roster", label: "Weekly roster", icon: <CalendarRange className="size-4" />, features: ["roster"] },
   { to: "/app/requests", label: "Leave & claims", icon: <ClipboardCheck className="size-4" />, features: ["leave", "reimbursements"] },
   { to: "/app/monthly", label: "Monthly inputs", icon: <CalendarClock className="size-4" /> },
   { to: "/app/payroll", label: "Payroll & Slips", icon: <FileText className="size-4" /> },

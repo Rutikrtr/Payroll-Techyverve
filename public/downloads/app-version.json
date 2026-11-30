@@ -1,7 +1,7 @@
 {
-  "versionCode": 24,
-  "versionName": "2.8.2",
+  "versionCode": 25,
+  "versionName": "2.9.0",
   "url": "https://payroll.techyverve.workers.dev/downloads/techyverve.apk",
-  "notes": "Leave types per staff type (everyone, permanent, probation).",
+  "notes": "Weekly roster: your own shift and weekly off for each day.",
   "minVersionCode": 0
 }

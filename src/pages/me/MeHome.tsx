@@ -1,3 +1,4 @@
+import { kindFor, rosterEntry, useRosters } from "../../lib/roster";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { warmLocation } from "../../lib/location";
 import { useSearchParams } from "react-router-dom";
@@ -81,6 +82,7 @@ function Today({ me }: { me: Employee }) {
   const { firm } = useAuth();
   const [row, setRow] = useState<Attendance | null | undefined>(undefined);
   const [now, setNow] = useState(nowSecs);
+  const { rosters: myRoster } = useRosters(firm, me.id); // before any early return (React hook order)
   useEffect(() => {
     supabase.from("attendance").select("*").eq("employee_id", me.id).eq("date", today()).maybeSingle().then(({ data }) => setRow(data));
   }, [me.id]);
@@ -99,7 +101,7 @@ function Today({ me }: { me: Employee }) {
   const goal = Math.max(1, Number(settings?.standard_hours || 8)) * 3600;
   const pct = Math.max(0, Math.min(100, Math.round((worked / goal) * 100)));
   const [hh, mm, ss] = hms(worked);
-  const vw = verifyWindow(settings, firm, me);
+  const vw = verifyWindow(settings, firm, me, rosterEntry(myRoster, me.id, today()));
   const nowHHMM = (() => { const d = new Date(); return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; })();
   const vs = row?.check_out && !row?.mid_at ? null : verifyState(vw, row, true, nowHHMM);
 
@@ -180,6 +182,8 @@ const statusName = (k: CellKind) => (STATUS as Record<string, { label: string }>
 /** Month calendar: each day coloured by its attendance, holidays marked; tap a day for details. */
 function MyAttendance({ me }: { me: Employee }) {
   const { settings } = useSettings();
+  const { firm: calFirm } = useAuth();
+  const { rosters: calRoster } = useRosters(calFirm, me.id);
   const [month, setMonth] = useState(firstOfMonth());
   const [rows, setRows] = useState<Attendance[] | null>(null);
   const [hols, setHols] = useState<Holiday[]>([]);
@@ -200,13 +204,13 @@ function MyAttendance({ me }: { me: Employee }) {
     return Array.from({ length: daysInMonth(month) }, (_, i) => {
       const d = ymd(new Date(parseYmd(month).getFullYear(), parseYmd(month).getMonth(), i + 1));
       const row = map.get(d);
-      const k = dayKind(d, settings, hset);
+      const k = kindFor(d, settings, hset, rosterEntry(calRoster, me.id, d)); // weekly roster: own weekly offs
       const kind: CellKind = me.date_of_joining && d < me.date_of_joining ? "before"
         : row && row.status !== "holiday" && row.status !== "week_off" ? (row.status as CellKind)
         : k === "holiday" ? "holiday" : k === "week_off" ? "week_off" : d > t ? "future" : "unmarked";
       return { d, row, kind, holiday: hols.find((h) => h.date === d)?.name };
     });
-  }, [settings, rows, hols, month, me.date_of_joining, t]);
+  }, [settings, rows, hols, month, me.date_of_joining, t, calRoster]);
 
   const count = (k: CellKind[]) => days.filter((x) => k.includes(x.kind)).length;
   const late = days.filter((x) => x.row?.is_late).length;

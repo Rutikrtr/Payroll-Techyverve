@@ -29,6 +29,7 @@ const HrAttendance = lazy(() => import("./pages/hr/Attendance"));
 const HrEmployees = lazy(() => import("./pages/hr/Employees"));
 const HrBranches = lazy(() => import("./pages/hr/Branches"));
 const HrRequests = lazy(() => import("./pages/hr/Requests"));
+const HrRoster = lazy(() => import("./pages/hr/Roster"));
 const HrMonthly = lazy(() => import("./pages/hr/MonthlyInputs"));
 const HrAi = lazy(() => import("./pages/hr/AiAssistant"));
 const HrForm16 = lazy(() => import("./pages/hr/Form16"));
@@ -98,6 +99,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
                 <Route path="/app/employees/:id" element={<HrEmployeeProfile />} />
                 <Route path="/app/branches" element={<HrBranches />} />
                 <Route path="/app/requests" element={<HrRequests />} />
+                <Route path="/app/roster" element={<HrRoster />} />
                 <Route path="/app/monthly" element={<HrMonthly />} />
                 <Route path="/app/downloads" element={<HrDownloads />} />
                 <Route path="/app/ai" element={<HrAi />} />

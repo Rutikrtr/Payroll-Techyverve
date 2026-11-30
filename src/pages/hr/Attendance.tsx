@@ -10,6 +10,7 @@ import type { Attendance as Att, AttStatus, Holiday } from "../../lib/types";
 import { Badge, Button, cx, Empty, IconButton, PageHeader, Skeleton, Tabs, useToast } from "../../components/ui";
 import { useEmployees, useSettings, STATUS } from "../../lib/hooks";
 import { dayKind } from "../../lib/payroll";
+import { kindFor, rosterEntry, shiftFor, useRosters } from "../../lib/roster";
 import { daysInMonth, firstOfMonth, initials, parseYmd, today, ymd } from "../../lib/format";
 
 const MARKABLE: AttStatus[] = ["present", "absent", "half_day", "paid_leave", "unpaid_leave"];
@@ -55,11 +56,13 @@ function Daily() {
   const verifyOn = hasFeature(firm, "mid_verify");
   const nowHHMM = () => { const d = new Date(); return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
   const kind = settings ? dayKind(date, settings, new Set(holidays.map((h) => h.date))) : "working";
+  const { rosters } = useRosters(firm);
+  const entryOf = (employeeId: string) => rosterEntry(rosters, employeeId, date);
 
-  /** The employee's shift (shift-wise clients) or the firm's default shift. */
+  /** That day's shift: weekly roster, else the employee's shift (shift-wise clients), else the firm's default. */
   function shiftOf(employeeId: string) {
     const emp = (employees ?? []).find((x) => x.id === employeeId);
-    const sh = firm?.shift_wise && emp?.shift_id ? (settings?.shifts ?? []).find((x) => x.id === emp.shift_id) : undefined;
+    const sh = shiftFor(settings, firm, emp, entryOf(employeeId));
     return { start: (sh?.start ?? settings!.shift_start).slice(0, 5), end: (sh?.end ?? settings!.shift_end).slice(0, 5), grace: sh?.grace ?? settings!.late_grace_minutes };
   }
   function isLate(checkIn: string | null, employeeId: string) {
@@ -95,7 +98,8 @@ function Daily() {
   }
 
   async function markAll(status: AttStatus) {
-    const unmarked = (employees ?? []).filter((e) => !rows.has(e.id) && (branch === "all" || e.branch_id === branch));
+    // Rostered staff on their weekly off are left out (they're paid for it automatically).
+    const unmarked = (employees ?? []).filter((e) => !rows.has(e.id) && (branch === "all" || e.branch_id === branch) && entryOf(e.id) !== "off");
     if (!unmarked.length) return toast("ok", "Everyone is already marked for this day");
     setBulk(true);
     const payload = unmarked.map((e) => ({
@@ -184,7 +188,9 @@ function Daily() {
                     <td className="td">
                       <div className="flex items-center gap-3">
                         <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-wine-50 text-[12px] font-semibold text-wine-700">{initials(e.full_name)}</div>
-                        <div className="min-w-0"><div className="truncate font-medium" title={e.full_name}>{e.full_name}</div><div className="whitespace-nowrap text-[12px] text-ink-3">{e.emp_code} · {e.department || "—"}</div></div>
+                        <div className="min-w-0"><div className="truncate font-medium" title={e.full_name}>{e.full_name}</div><div className="whitespace-nowrap text-[12px] text-ink-3">{e.emp_code} · {e.department || "—"}</div>
+                          {(() => { const en = entryOf(e.id); if (!en) return null; const sh = shiftFor(settings, firm, e, en);
+                            return <div className={`mt-0.5 text-[11px] font-medium ${en === "off" ? "text-indigo-700" : "text-wine-700"}`}>Rota: {en === "off" ? "weekly off" : sh ? `${sh.name} ${sh.start}–${sh.end}` : "shift removed"}</div>; })()}</div>
                       </div>
                     </td>
                     <td className="td">
@@ -210,7 +216,7 @@ function Daily() {
                     <td className="td"><input type="time" aria-label="Check-out" className="input h-9 w-[118px]" value={a?.check_out?.slice(0, 5) ?? ""}
                       disabled={!a || !["present", "half_day"].includes(a.status)} onChange={(ev) => save(e.id, { check_out: ev.target.value })} /></td>
                     {verifyOn && (() => {
-                      const w = verifyWindow(settings, firm, e); const st = verifyState(w, a, date === today(), nowHHMM());
+                      const w = verifyWindow(settings, firm, e, entryOf(e.id)); const st = verifyState(w, a, date === today(), nowHHMM());
                       return <td className="td whitespace-nowrap text-[13px]" title={w ? `Window ${w.start}–${w.end}` : "No verification time set"}>
                         {st === "done" ? <span className="font-medium text-ok">{a!.mid_at!.slice(0, 5)}</span>
                           : st === "missed" ? <Badge tone="bad">{settings.mid_missed_rule === "half_day" ? "Missed · half day" : settings.mid_missed_rule === "absent" ? "Missed · absent" : "Missed"}</Badge>
@@ -266,6 +272,7 @@ function Monthly() {
 
   const map = useMemo(() => new Map(rows.map((a) => [`${a.employee_id}|${a.date}`, a])), [rows]);
   const hset = new Set(holidays.map((h) => h.date));
+  const { rosters } = useRosters(firm);
   const dates = Array.from({ length: days }, (_, i) => ymd(new Date(parseYmd(month).getFullYear(), parseYmd(month).getMonth(), i + 1)));
 
   async function cycle(employee_id: string, date: string) {
@@ -319,7 +326,7 @@ function Monthly() {
                   <td className="td sticky left-0 z-10 bg-white !py-2"><div className="font-medium text-[13px]">{e.full_name}</div><div className="text-ink-3">{e.emp_code}</div></td>
                   {dates.map((d) => {
                     const r = map.get(`${e.id}|${d}`);
-                    const k = dayKind(d, settings, hset);
+                    const k = kindFor(d, settings, hset, rosterEntry(rosters, e.id, d)); // weekly roster: this person's own offs
                     if (r?.status === "present") p++; else if (r?.status === "absent" || r?.status === "unpaid_leave") a++; else if (r?.status === "half_day") hd++; else if (r?.status === "paid_leave") l++;
                     const s = r ? STATUS[r.status] : null;
                     return (

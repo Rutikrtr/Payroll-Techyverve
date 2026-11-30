@@ -1,3 +1,4 @@
+import { kindFor, rosterEntry, rosterOn, type Roster } from "../../lib/roster";
 import { applyMissedRule } from "../../lib/verify";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
@@ -82,7 +83,16 @@ export default function Payroll() {
     const recovered = new Map<string, number>();
     for (const x of recs ?? []) if (x.run_id !== existing?.id) recovered.set(x.loan_id, (recovered.get(x.loan_id) ?? 0) + Number(x.amount));
     const monthlyAllowed = new Set((settings?.custom_components ?? []).filter((c) => c.calc === "monthly" || onMonthlyPage(c)).map((c) => c.id));
+    // Weekly roster: each rostered person's own working days and weekly offs.
+    let rosters: Roster[] = [];
+    if (rosterOn(firm)) {
+      const { data: rs, error: re } = await supabase.from("employee_rosters").select("employee_id, effective_from, days");
+      if (re) return fail("Couldn't load the weekly roster.");
+      rosters = (rs as Roster[]) ?? [];
+    }
+    const holSet = new Set((hol ?? []).map((h) => h.date));
     const extrasFor = (empId: string): SlipExtras => ({
+      kindOf: (d: string) => { const en = rosterEntry(rosters, empId, d); return en ? kindFor(d, settings, holSet, en) : null; },
       headAmounts: new Map((amounts ?? []).filter((a) => a.employee_id === empId).map((a) => [a.head_id, Number(a.amount)])),
       paidLeaveBefore: usedBefore.get(empId) ?? 0,
       // Typed monthly amounts; for a regular head only while it's still ticked for Monthly inputs.
@@ -98,7 +108,7 @@ export default function Payroll() {
     const computed = eligible.map((e) => {
       // Missed mid-shift verification: the firm's rule (half day / absent) applies to that day here.
       const mine0 = (att ?? []).filter((a) => a.employee_id === e.id);
-      const { rows: mineAtt } = applyMissedRule(mine0, settings, firm, e, today(), nowHHMM());
+      const { rows: mineAtt } = applyMissedRule(mine0, settings, firm, e, today(), nowHHMM(), (d) => rosterEntry(rosters, e.id, d));
       const s = computeSlip(e, settings, month, mineAtt, hol ?? [], extrasFor(e.id));
       // Reimbursements are paid in full on top of salary; they are not part of PF/ESI/TDS wages (added after those).
       const mine = (claims ?? []).filter((c) => c.employee_id === e.id);

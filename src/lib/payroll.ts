@@ -44,7 +44,7 @@ export function professionalTax(s: FirmSettings, gross: number, gender?: string 
 export interface LoanDue { id: string; name: string; amount: number }
 
 /** Per-employee inputs beyond the salary structure: pay head amounts and loan EMIs due. */
-export interface SlipExtras { headAmounts?: Map<string, number>; /** this month's amounts for "Changes every month" heads */ monthly?: Map<string, number>; loans?: LoanDue[]; /** paid leave days already taken this leave year, before this month */ paidLeaveBefore?: number }
+export interface SlipExtras { headAmounts?: Map<string, number>; /** this month's amounts for "Changes every month" heads */ monthly?: Map<string, number>; loans?: LoanDue[]; /** paid leave days already taken this leave year, before this month */ paidLeaveBefore?: number; /** weekly roster: that person's kind of day (working / weekly off / holiday), when rostered */ kindOf?: (date: string) => "working" | "week_off" | "holiday" | null }
 
 /**
  * Month's deduction for a loan: nothing before the start month or once stopped. With a total amount it stops when
@@ -68,7 +68,7 @@ export function computeSlip(
 
   for (let i = 0; i < total; i++) {
     const date = ymd(new Date(start.getFullYear(), start.getMonth(), i + 1));
-    const kind = dayKind(date, s, holidaySet);
+    const kind = extras.kindOf?.(date) ?? dayKind(date, s, holidaySet);
     if (kind === "working") workingDays++;
 
     const employed = (!e.date_of_joining || date >= e.date_of_joining) && (!e.date_of_exit || date <= e.date_of_exit);

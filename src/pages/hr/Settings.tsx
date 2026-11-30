@@ -111,6 +111,11 @@ export default function Settings() {
               )}
             </Card>
           )}
+          {!myFirm?.shift_wise && hasFeature(myFirm, "roster") && (
+            <Card title="Rota shifts" description="Shifts used in the Weekly roster (e.g. Morning 8–2, Afternoon 2–8, Cashier 8–6 with a 12–3 break). Staff not on the roster keep the shift timing above.">
+              <ShiftsEditor s={s} up={up} verifyOn={hasFeature(myFirm, "mid_verify")} syncDefault={false} />
+            </Card>
+          )}
           <Card title="Late & half-day rules" description={myFirm?.shift_wise ? "Same for every shift." : undefined}>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <Field label="Late marks per half-day cut" hint="0 disables the late penalty"><input min={0} {...num("lates_per_half_day")} /></Field>
@@ -331,11 +336,11 @@ function PtRules({ s, up, num }: { s: FirmSettings; up: (p: Partial<FirmSettings
 }
 
 /** Shift list for shift-wise clients: name, start, end, late grace. */
-function ShiftsEditor({ s, up, verifyOn }: { s: FirmSettings; up: (p: Partial<FirmSettings>) => void; verifyOn?: boolean }) {
+function ShiftsEditor({ s, up, verifyOn, syncDefault = true }: { s: FirmSettings; up: (p: Partial<FirmSettings>) => void; verifyOn?: boolean; syncDefault?: boolean }) {
   const shifts = s.shifts ?? [];
   // The first shift is the default: the firm-wide times follow it, for employees without a shift.
   const commit = (next: Shift[]) => {
-    const d = next[0];
+    const d = syncDefault ? next[0] : undefined;
     up({
       shifts: next,
       ...(d ? { shift_start: d.start, shift_end: d.end, late_grace_minutes: d.grace, mid_check_time: d.verify || null, mid_check_window: d.window ?? 30 } : {}),
@@ -351,14 +356,15 @@ function ShiftsEditor({ s, up, verifyOn }: { s: FirmSettings; up: (p: Partial<Fi
         <div className="overflow-x-auto rounded-xl ring-1 ring-line">
           <table className="w-full text-[13px]">
             <thead><tr>
-              <th className="th">Shift name</th><th className="th">Start</th><th className="th">End</th><th className="th">Late grace (min)</th>
+              <th className="th">Shift name</th><th className="th">Start</th><th className="th">End</th><th className="th">Break (unpaid)</th><th className="th">Late grace (min)</th>
               {verifyOn && <><th className="th">Verify at</th><th className="th">Window (min)</th></>}<th className="th w-10" />
             </tr></thead>
             <tbody>{shifts.map((x, i) => (
               <tr key={x.id}>
-                <td className="td"><div className="flex items-center gap-2"><input className="input h-9 min-w-[110px]" value={x.name} onChange={(e) => set(i, { name: e.target.value })} />{i === 0 && <span className="whitespace-nowrap rounded-full bg-wine-50 px-2 py-0.5 text-[11px] font-medium text-wine-700">Default</span>}</div></td>
+                <td className="td"><div className="flex items-center gap-2"><input className="input h-9 min-w-[110px]" value={x.name} onChange={(e) => set(i, { name: e.target.value })} />{i === 0 && syncDefault && <span className="whitespace-nowrap rounded-full bg-wine-50 px-2 py-0.5 text-[11px] font-medium text-wine-700">Default</span>}</div></td>
                 <td className="td"><input className="input h-9" type="time" value={x.start} onChange={(e) => set(i, { start: e.target.value })} /></td>
                 <td className="td"><input className="input h-9" type="time" value={x.end} onChange={(e) => set(i, { end: e.target.value })} /></td>
+                <td className="td"><div className="flex items-center gap-1"><input className="input h-9 w-[110px]" type="time" aria-label={`Break start for ${x.name}`} value={x.break_start ?? ""} onChange={(e) => set(i, { break_start: e.target.value || null })} /><span className="text-ink-4">–</span><input className="input h-9 w-[110px]" type="time" aria-label={`Break end for ${x.name}`} value={x.break_end ?? ""} onChange={(e) => set(i, { break_end: e.target.value || null })} /></div></td>
                 <td className="td"><input className="input num h-9 w-20" type="number" min={0} value={x.grace} onChange={(e) => set(i, { grace: Number(e.target.value) || 0 })} /></td>
                 {verifyOn && <>
                   <td className="td"><input className="input h-9" type="time" aria-label={`Verification time for ${x.name}`} title="Empty = no verification for this shift" value={x.verify ?? ""} onChange={(e) => set(i, { verify: e.target.value || null })} /></td>
