@@ -32,6 +32,10 @@ export function typesFor(s: FirmSettings | null | undefined, workType?: string |
   return (s?.leave_types ?? []).filter((t) => whoOf(t) === "all" || (whoOf(t) === "probation") === onProbation);
 }
 
+/** "Half day · first half" (older requests without a half chosen: "Half day"). */
+export const halfLabel = (r: { half_day_part?: string | null }) =>
+  r.half_day_part === "first" ? "Half day · first half" : r.half_day_part === "second" ? "Half day · second half" : "Half day";
+
 /** "Casual leave / किरकोळ रजा · Paid" for lists; falls back to Paid/Unpaid for requests made before types existed. */
 export const leaveTypeLabel = (r: { kind: string; type_name?: string | null; type_name_mr?: string | null }) =>
   r.type_name ? `${r.type_name}${r.type_name_mr ? ` / ${r.type_name_mr}` : ""} · ${r.kind === "paid" ? "Paid" : "Unpaid"}` : r.kind === "paid" ? "Paid" : "Unpaid";

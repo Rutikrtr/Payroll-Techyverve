@@ -8,7 +8,7 @@ import { useAuth } from "../../lib/auth";
 import { hasFeature } from "../../lib/features";
 import { Badge, Button, Empty, Field, Modal, PageHeader, Skeleton, Tabs, useToast } from "../../components/ui";
 import { dateLabel, money } from "../../lib/format";
-import { leaveTypeLabel } from "../../lib/leave";
+import { leaveTypeLabel, halfLabel } from "../../lib/leave";
 import { STATUS_TONE, statusLabel, type Claim, type LeaveReq } from "../me/MyRequests";
 
 type Emp = { full_name: string; emp_code: string; branches: { name: string } | null };
@@ -183,7 +183,7 @@ export default function Requests() {
                 {heading(leaveList, i, 6)}
                 <tr key={l.id} className="hover:bg-canvas/60">
                   <td className="td">{who(l.employees)}<div className="text-[11px] text-ink-4">Applied {appliedAt(l.created_at)}</div></td>
-                  <td className="td whitespace-nowrap"><div>{dateLabel(l.from_date)}{l.to_date !== l.from_date && ` – ${dateLabel(l.to_date)}`}</div><div className="text-[12px] text-ink-3">{l.half_day ? "Half day" : `${days(l.from_date, l.to_date)} day${days(l.from_date, l.to_date) > 1 ? "s" : ""}`}</div></td>
+                  <td className="td whitespace-nowrap"><div>{dateLabel(l.from_date)}{l.to_date !== l.from_date && ` – ${dateLabel(l.to_date)}`}</div><div className="text-[12px] text-ink-3">{l.half_day ? halfLabel(l) : `${days(l.from_date, l.to_date)} day${days(l.from_date, l.to_date) > 1 ? "s" : ""}`}</div></td>
                   <td className="td">{leaveTypeLabel(l)}</td>
                   <td className="td max-w-[220px]"><div className="truncate text-[13px] text-ink-2">{l.reason || "—"}</div></td>
                   <td className="td"><Badge tone={l.status === "pending" && l.branch_status === "pending" ? "neutral" : STATUS_TONE[l.status]}>{l.status === "pending" ? (l.branch_status === "pending" ? "With branch" : l.branch_status === "approved" ? "Branch approved" : "Pending") : statusLabel(l.status)}</Badge>

@@ -1,7 +1,7 @@
 {
-  "versionCode": 25,
-  "versionName": "2.9.0",
+  "versionCode": 26,
+  "versionName": "2.9.1",
   "url": "https://payroll.techyverve.workers.dev/downloads/techyverve.apk",
-  "notes": "Weekly roster: your own shift and weekly off for each day.",
+  "notes": "Half-day leave: choose first half or second half.",
   "minVersionCode": 0
 }

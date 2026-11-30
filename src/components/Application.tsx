@@ -1,3 +1,4 @@
+import { halfLabel } from "../lib/leave";
 import type { ReactNode } from "react";
 import { CheckCircle2, Clock3, XCircle } from "lucide-react";
 import { dateLabel, money } from "../lib/format";
@@ -49,7 +50,7 @@ export function LeaveApplication({ l, who }: { l: LeaveReq; who?: Who }) {
         {who && <Row k="Employee" v={<>{who.full_name} <span className="text-ink-3">· {who.emp_code}</span></>} />}
         {who?.branches?.name && <Row k="Branch" v={who.branches.name} />}
         <Row k="Dates" v={<>{dateLabel(l.from_date)}{l.to_date !== l.from_date && ` – ${dateLabel(l.to_date)}`}</>} />
-        <Row k="Length" v={l.half_day ? "Half day" : `${n} day${n > 1 ? "s" : ""}`} />
+        <Row k="Length" v={l.half_day ? halfLabel(l) : `${n} day${n > 1 ? "s" : ""}`} />
         <Row k="Type" v={l.type_name ? `${l.type_name}${l.type_name_mr ? ` / ${l.type_name_mr}` : ""} (${l.kind === "paid" ? "paid" : "unpaid"})` : l.kind === "paid" ? "Paid leave" : "Unpaid leave"} />
         <Row k="Applied on" v={when(l.created_at)} />
       </dl>

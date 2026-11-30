@@ -13,7 +13,17 @@ type Mode = "cash" | "travel" | "amount";
 /** "Amount per employee" heads (e.g. Loan): the amount entered here is the employee's standing amount and repeats every month until changed. */
 const standing = (c: CustomComponent) => c.calc === "per_employee";
 const modeOf = (c: CustomComponent): Mode => (/travel|प्रवास/i.test(c.name) ? "travel" : /cash|कॅश/i.test(c.name) ? "cash" : "amount");
-type Cell = { amount: number; days?: number; rate?: number; km?: number; from?: string; to?: string; manualRate?: boolean };
+type Cell = { amount: number; days?: number; rate?: number; km?: number; from?: string; to?: string; manualRate?: boolean; /** days filled from attendance */ auto?: boolean };
+
+/** Days each employee came to work in a month (present or half day in attendance) — travel happened on those days. */
+async function loadWorkedDays(month: string) {
+  const [y, m] = month.split("-").map(Number);
+  const next = m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, "0")}-01`;
+  const { data } = await supabase.from("attendance").select("employee_id, status").gte("date", month).lt("date", next).in("status", ["present", "half_day"]);
+  const map = new Map<string, number>();
+  for (const r of data ?? []) map.set(r.employee_id, (map.get(r.employee_id) ?? 0) + 1);
+  return map;
+}
 type Grid = Record<string, Record<string, Cell>>; // employee id → head id → cell
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -52,11 +62,13 @@ export default function MonthlyInputs() {
     if (!employees || !settings) return;
     setGrid(null);
     (async () => {
-      const [{ data: rows }, { data: run }, { data: ha }] = await Promise.all([
+      const [{ data: rows }, { data: run }, { data: ha }, att] = await Promise.all([
         supabase.from("monthly_inputs").select("employee_id, head_id, amount, meta").eq("month", month),
         supabase.from("payroll_runs").select("status").eq("month", month).maybeSingle(),
         supabase.from("employee_head_amounts").select("employee_id, head_id, amount"),
+        loadWorkedDays(month),
       ]);
+      setWorked(att);
       const um = new Map((ha ?? []).map((a) => [`${a.employee_id}:${a.head_id}`, Number(a.amount)]));
       setUsualMap(um);
       setLocked(run?.status === "finalized");
@@ -68,7 +80,11 @@ export default function MonthlyInputs() {
         if (g[e.id][h.id]) continue;
         if (standing(h)) { const v = um.get(`${e.id}:${h.id}`) ?? 0; if (v > 0) g[e.id][h.id] = { amount: v }; continue; }
         const m = modeOf(h);
-        if (m === "travel" && e.travel_km) g[e.id][h.id] = { amount: 0, km: Number(e.travel_km), from: e.travel_from ?? "", rate: e.travel_rate ? Number(e.travel_rate) : travelRate(slabs, Number(e.travel_km)), manualRate: !!e.travel_rate, days: 0 };
+        if (m === "travel" && e.travel_km) {
+          // Days = the days this employee came to work this month (from attendance), so the admin only checks it.
+          const km = Number(e.travel_km), rate = e.travel_rate ? Number(e.travel_rate) : travelRate(slabs, km), days = att.get(e.id) ?? 0;
+          g[e.id][h.id] = { amount: Math.round(km * 2 * days * rate), km, from: e.travel_from ?? "", rate, manualRate: !!e.travel_rate, days, auto: true };
+        }
         if (m === "cash" && e.cash_rate) g[e.id][h.id] = { amount: 0, rate: Number(e.cash_rate), days: 0 };
       }
       setGrid(g); setSaved(JSON.stringify(g));
@@ -79,6 +95,19 @@ export default function MonthlyInputs() {
     .filter((e) => branch === "all" || e.branch_id === branch)
     .filter((e) => [e.full_name, e.name_mr ?? "", e.emp_code].some((v) => v.toLowerCase().includes(q.toLowerCase()))), [employees, branch, q]);
 
+  const [worked, setWorked] = useState<Map<string, number>>(new Map());
+  /** Travel head: set every employee's days to the days they came to work (attendance). */
+  function travelFromAttendance(h: CustomComponent) {
+    let n = 0;
+    for (const e of employees ?? []) {
+      const c = grid?.[e.id]?.[h.id];
+      if (!c?.km && !e.travel_km) continue; // only staff with travel details
+      const days = worked.get(e.id) ?? 0;
+      setCell(e.id, h, { km: c?.km ?? Number(e.travel_km), from: c?.from ?? e.travel_from ?? "", days, auto: true });
+      n++;
+    }
+    toast("ok", n ? `Days filled from attendance for ${n} employee${n > 1 ? "s" : ""}. Check, then save.` : "No employee has travel details (From / KM) yet.");
+  }
   const dirty = grid && JSON.stringify(grid) !== saved;
   function setCell(empId: string, h: CustomComponent, patch: Partial<Cell>) {
     setGrid((g) => {
@@ -195,6 +224,7 @@ export default function MonthlyInputs() {
             <span className="min-w-[130px] text-center text-[14px] font-medium">{monthLabel(month)}</span>
             <IconButton label="Next month" disabled={month >= shift(firstOfMonth(), 1)} onClick={() => setMonth(shift(month, 1))}><ChevronRight className="size-4" /></IconButton>
           </div>
+          {cur && modeOf(cur) === "travel" && !locked && <Button variant="secondary" onClick={() => travelFromAttendance(cur)}>Days from attendance</Button>}
           {cur && modeOf(cur) === "travel" && <Button variant="secondary" onClick={() => setSlabsOpen(true)}>Travel rates</Button>}
           <Button variant="secondary" icon={<Copy className="size-4" />} disabled={locked} onClick={copyLast}>Copy last month</Button>
           <Button icon={<Save className="size-4" />} disabled={!dirty || locked} loading={busy} onClick={save}>Save</Button>

@@ -1,4 +1,4 @@
-import { leaveTypeLabel, typeBalance, typeName, typesFor } from "../../lib/leave";
+import { leaveTypeLabel, typeBalance, typeName, typesFor, halfLabel } from "../../lib/leave";
 import { useEffect, useState, type FormEvent } from "react";
 import { CalendarPlus, Download, ReceiptIndianRupee, X } from "lucide-react";
 import { supabase } from "../../lib/supabase";
@@ -12,7 +12,7 @@ import { leaveRule, leaveYearStart } from "../../lib/payroll";
 import type { Employee } from "../../lib/types";
 import { ClaimApplication, LeaveApplication, leaveStage } from "../../components/Application";
 
-export type LeaveReq = { id: string; from_date: string; to_date: string; kind: "paid" | "unpaid"; type_id?: string | null; type_name?: string | null; type_name_mr?: string | null; half_day?: boolean; reason: string | null; status: string; hr_note: string | null; created_at: string;
+export type LeaveReq = { id: string; from_date: string; to_date: string; kind: "paid" | "unpaid"; type_id?: string | null; type_name?: string | null; type_name_mr?: string | null; half_day_part?: "first" | "second" | null; half_day?: boolean; reason: string | null; status: string; hr_note: string | null; created_at: string;
   decided_at?: string | null; decided_by_name?: string | null; branch_status?: "pending" | "approved" | "rejected" | null; branch_by_name?: string | null; branch_at?: string | null; branch_note?: string | null };
 export type Claim = { id: string; claim_date: string; category: string; amount: number; note: string | null; status: string; hr_note: string | null; created_at: string; decided_at?: string | null; decided_by_name?: string | null };
 
@@ -29,7 +29,7 @@ export default function MyRequests({ me }: { me: Employee }) {
   const [leaves, setLeaves] = useState<LeaveReq[] | null>(null);
   const [claims, setClaims] = useState<Claim[] | null>(null);
   const [openReq, setOpenReq] = useState<{ kind: "leave"; l: LeaveReq } | { kind: "claim"; c: Claim } | null>(null);
-  const [leave, setLeave] = useState<{ from: string; to: string; kind: "paid" | "unpaid"; type: string; half: boolean; reason: string } | null>(null);
+  const [leave, setLeave] = useState<{ from: string; to: string; kind: "paid" | "unpaid"; type: string; half: boolean; part: "first" | "second"; reason: string } | null>(null);
   // Leave types (when the firm uses them): this employee's types and every pending/approved request for balances.
   const [typeReqs, setTypeReqs] = useState<{ type_id: string | null; status: string; from_date: string; to_date: string; half_day: boolean }[]>([]);
   const [claim, setClaim] = useState<{ date: string; category: string; amount: string; note: string } | null>(null);
@@ -75,7 +75,7 @@ export default function MyRequests({ me }: { me: Employee }) {
     e.preventDefault();
     if (leave!.to < leave!.from) return toast("error", "The end date is before the start date.");
     setBusy(true);
-    const { error } = await supabase.from("leave_requests").insert({ firm_id: me.firm_id, employee_id: me.id, from_date: leave!.from, to_date: leave!.to, kind: leave!.kind, type_id: typed ? leave!.type : null, half_day: leave!.half && leave!.from === leave!.to, reason: leave!.reason.trim() || null });
+    const { error } = await supabase.from("leave_requests").insert({ firm_id: me.firm_id, employee_id: me.id, from_date: leave!.from, to_date: leave!.to, kind: leave!.kind, type_id: typed ? leave!.type : null, half_day: leave!.half && leave!.from === leave!.to, half_day_part: leave!.half && leave!.from === leave!.to ? leave!.part : null, reason: leave!.reason.trim() || null });
     setBusy(false);
     if (error) return toast("error", error.message);
     toast("ok", "Leave request sent to HR"); setLeave(null); load();
@@ -138,7 +138,7 @@ export default function MyRequests({ me }: { me: Employee }) {
     <div className="space-y-4">
       {balance}
       <div className="grid gap-3 sm:grid-cols-2">
-        {leaveOn && <Button className="h-12 !rounded-full" icon={<CalendarPlus className="size-4" />} onClick={() => setLeave({ from: today(), to: today(), kind: "paid", type: myTypes[0]?.id ?? "", half: false, reason: "" })}>Apply for leave</Button>}
+        {leaveOn && <Button className="h-12 !rounded-full" icon={<CalendarPlus className="size-4" />} onClick={() => setLeave({ from: today(), to: today(), kind: "paid", type: myTypes[0]?.id ?? "", half: false, part: "first", reason: "" })}>Apply for leave</Button>}
         {claimsOn && <Button variant="secondary" className="h-12 !rounded-full" icon={<ReceiptIndianRupee className="size-4" />} onClick={() => setClaim({ date: today(), category: "Travel", amount: "", note: "" })}>Submit expense claim</Button>}
       </div>
 
@@ -150,7 +150,7 @@ export default function MyRequests({ me }: { me: Employee }) {
               {leaves.map((l) => (
                 <li key={l.id} role="button" tabIndex={0} onClick={() => setOpenReq({ kind: "leave", l })} onKeyDown={(e) => e.key === "Enter" && setOpenReq({ kind: "leave", l })} className="flex cursor-pointer items-start justify-between gap-3 px-5 py-3 transition-colors hover:bg-canvas/60">
                   <div className="min-w-0">
-                    <div className="font-medium">{dateLabel(l.from_date)}{l.to_date !== l.from_date && ` – ${dateLabel(l.to_date)}`} <span className="text-[12px] text-ink-3">· {l.half_day ? "Half day" : `${days(l.from_date, l.to_date)} day${days(l.from_date, l.to_date) > 1 ? "s" : ""}`} · {leaveTypeLabel(l)}</span></div>
+                    <div className="font-medium">{dateLabel(l.from_date)}{l.to_date !== l.from_date && ` – ${dateLabel(l.to_date)}`} <span className="text-[12px] text-ink-3">· {l.half_day ? halfLabel(l) : `${days(l.from_date, l.to_date)} day${days(l.from_date, l.to_date) > 1 ? "s" : ""}`} · {leaveTypeLabel(l)}</span></div>
                     {l.reason && <div className="truncate text-[13px] text-ink-3">{l.reason}</div>}
                     <div className="text-[12px] text-ink-2">{leaveStage(l)}{l.status !== "pending" && (l.decided_by_name || l.branch_by_name) ? ` · ${l.status === "rejected" && l.branch_status === "rejected" ? l.branch_by_name : l.decided_by_name}` : ""}</div>
                   </div>
@@ -202,6 +202,16 @@ export default function MyRequests({ me }: { me: Employee }) {
               <input type="checkbox" className="size-4 accent-[#8a2546]" checked={leave.half} onChange={(e) => setLeave({ ...leave, half: e.target.checked, to: e.target.checked ? leave.from : leave.to })} />
               <span><span className="block text-[14px] font-medium">Half day</span><span className="block text-[12px] text-ink-3">Leave for half of one day (the other half you work)</span></span>
             </label>
+            {leave.half && (
+              <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Which half">
+                {([["first", "First half", "Leave in the morning, come after"], ["second", "Second half", "Work in the morning, leave after"]] as const).map(([v, l, d]) => (
+                  <button key={v} type="button" role="radio" aria-checked={leave.part === v} onClick={() => setLeave({ ...leave, part: v })}
+                    className={`cursor-pointer rounded-lg p-3 text-left ring-1 transition-colors ${leave.part === v ? "bg-wine-50 ring-2 ring-wine-600" : "ring-line hover:ring-ink-4"}`}>
+                    <span className="block text-[14px] font-medium">{l}</span><span className="block text-[12px] text-ink-3">{d}</span>
+                  </button>
+                ))}
+              </div>
+            )}
             {typed ? (() => {
               const chosen = myTypes.find((t) => t.id === leave.type);
               const b = chosen && settings ? typeBalance(settings, chosen, typeReqs, leave.from) : null;

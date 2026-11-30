@@ -197,7 +197,7 @@ function Daily() {
                       <div role="radiogroup" aria-label={`Status for ${e.full_name}`} className="inline-flex rounded-lg bg-canvas p-0.5 ring-1 ring-line">
                         {MARKABLE.map((s) => (
                           <button key={s} role="radio" aria-checked={a?.status === s} title={STATUS[s].label}
-                            onClick={() => save(e.id, { status: s, ...(s === "present" && !a?.check_in ? { check_in: shiftOf(e.id).start } : {}) })}
+                            onClick={() => save(e.id, { status: s, ...(s === "present" ? { check_in: a?.check_in ?? shiftOf(e.id).start, check_out: a?.check_out ?? shiftOf(e.id).end } : {}) })}
                             className={cx("h-8 min-w-[38px] rounded-md px-2 text-[12px] font-semibold transition-colors cursor-pointer",
                               a?.status === s ? "text-white shadow-sm" : "text-ink-3 hover:text-ink hover:bg-white")}
                             style={a?.status === s ? { background: STATUS[s].color } : undefined}>

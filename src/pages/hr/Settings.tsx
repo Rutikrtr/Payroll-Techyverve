@@ -105,7 +105,12 @@ export default function Settings() {
               </div>
               {hasFeature(myFirm, "mid_verify") && (
                 <div className="mt-4 grid gap-4 border-t border-line pt-4 sm:grid-cols-2 lg:grid-cols-4">
-                  <Field label="Mid-shift verification at" hint="Empty = no verification scan"><input type="time" className="input" value={(s.mid_check_time ?? "").slice(0, 5)} onChange={(e) => up({ mid_check_time: e.target.value || null, ...(e.target.value && !s.mid_check_since ? { mid_check_since: today() } : {}) })} /></Field>
+                  <Field label="Mid-shift verification">
+                    <div className="flex items-center gap-2">
+                      <label className="flex cursor-pointer items-center gap-1.5 whitespace-nowrap text-[13px]"><input type="checkbox" className="size-4 accent-[#8a2546]" checked={!!s.mid_check_time} onChange={(e) => up({ mid_check_time: e.target.checked ? midOf(s.shift_start.slice(0, 5), s.shift_end.slice(0, 5)) : null, ...(e.target.checked && !s.mid_check_since ? { mid_check_since: today() } : {}) })} />Verify at</label>
+                      <input type="time" className="input" disabled={!s.mid_check_time} value={(s.mid_check_time ?? "").slice(0, 5)} onChange={(e) => e.target.value && up({ mid_check_time: e.target.value })} />
+                    </div>
+                  </Field>
                   <Field label="Verification window (minutes)" hint="How long the scan stays open"><input type="number" className="input num" min={5} max={240} value={s.mid_check_window ?? 30} onChange={(e) => up({ mid_check_window: Math.min(240, Math.max(5, Number(e.target.value) || 30)) })} /></Field>
                 </div>
               )}
@@ -336,6 +341,14 @@ function PtRules({ s, up, num }: { s: FirmSettings; up: (p: Partial<FirmSettings
 }
 
 /** Shift list for shift-wise clients: name, start, end, late grace. */
+/** Middle of a shift ("09:00"–"17:00" → "13:00"), suggested when verification is ticked. */
+function midOf(start: string, end: string) {
+  const m = (t: string) => { const [h, mi] = (t || "00:00").split(":").map(Number); return h * 60 + mi; };
+  let a = m(start), b = m(end); if (b <= a) b += 1440;
+  const x = Math.round((a + (b - a) / 2) / 30) * 30 % 1440;
+  return `${String(Math.floor(x / 60)).padStart(2, "0")}:${String(x % 60).padStart(2, "0")}`;
+}
+
 function ShiftsEditor({ s, up, verifyOn, syncDefault = true }: { s: FirmSettings; up: (p: Partial<FirmSettings>) => void; verifyOn?: boolean; syncDefault?: boolean }) {
   const shifts = s.shifts ?? [];
   // The first shift is the default: the firm-wide times follow it, for employees without a shift.
@@ -357,7 +370,7 @@ function ShiftsEditor({ s, up, verifyOn, syncDefault = true }: { s: FirmSettings
           <table className="w-full text-[13px]">
             <thead><tr>
               <th className="th">Shift name</th><th className="th">Start</th><th className="th">End</th><th className="th">Break (unpaid)</th><th className="th">Late grace (min)</th>
-              {verifyOn && <><th className="th">Verify at</th><th className="th">Window (min)</th></>}<th className="th w-10" />
+              {verifyOn && <><th className="th">Mid-shift verification</th><th className="th">Window (min)</th></>}<th className="th w-10" />
             </tr></thead>
             <tbody>{shifts.map((x, i) => (
               <tr key={x.id}>
@@ -367,7 +380,10 @@ function ShiftsEditor({ s, up, verifyOn, syncDefault = true }: { s: FirmSettings
                 <td className="td"><div className="flex items-center gap-1"><input className="input h-9 w-[110px]" type="time" aria-label={`Break start for ${x.name}`} value={x.break_start ?? ""} onChange={(e) => set(i, { break_start: e.target.value || null })} /><span className="text-ink-4">–</span><input className="input h-9 w-[110px]" type="time" aria-label={`Break end for ${x.name}`} value={x.break_end ?? ""} onChange={(e) => set(i, { break_end: e.target.value || null })} /></div></td>
                 <td className="td"><input className="input num h-9 w-20" type="number" min={0} value={x.grace} onChange={(e) => set(i, { grace: Number(e.target.value) || 0 })} /></td>
                 {verifyOn && <>
-                  <td className="td"><input className="input h-9" type="time" aria-label={`Verification time for ${x.name}`} title="Empty = no verification for this shift" value={x.verify ?? ""} onChange={(e) => set(i, { verify: e.target.value || null })} /></td>
+                  <td className="td"><div className="flex items-center gap-2">
+                    <label className="flex cursor-pointer items-center gap-1.5 whitespace-nowrap text-[12px]"><input type="checkbox" className="size-4 accent-[#8a2546]" aria-label={`Mid-shift verification for ${x.name}`} checked={!!x.verify} onChange={(e) => set(i, { verify: e.target.checked ? midOf(x.start, x.end) : null })} />Verify at</label>
+                    <input className="input h-9 w-[110px]" type="time" aria-label={`Verification time for ${x.name}`} disabled={!x.verify} value={x.verify ?? ""} onChange={(e) => set(i, { verify: e.target.value || midOf(x.start, x.end) })} />
+                  </div></td>
                   <td className="td"><input className="input num h-9 w-20" type="number" min={5} max={240} aria-label={`Verification window for ${x.name}`} disabled={!x.verify} value={x.window ?? 30} onChange={(e) => set(i, { window: Math.min(240, Math.max(5, Number(e.target.value) || 30)) })} /></td>
                 </>}
                 <td className="td"><IconButton label="Remove shift" onClick={() => commit(shifts.filter((_, j) => j !== i))}><Trash2 className="size-4" /></IconButton></td>
@@ -376,7 +392,7 @@ function ShiftsEditor({ s, up, verifyOn, syncDefault = true }: { s: FirmSettings
           </table>
         </div>
       )}
-      {verifyOn && shifts.length > 0 && <p className="text-[12px] text-ink-3">Leave "Verify at" empty for a shift that doesn't need the mid-shift scan.</p>}
+      {verifyOn && shifts.length > 0 && <p className="text-[12px] text-ink-3">Untick "Verify at" for a shift that doesn't need the mid-shift scan. Ticking it suggests the middle of the shift; change it if you like.</p>}
       <Button size="sm" variant="secondary" icon={<Plus className="size-4" />} onClick={add}>Add shift</Button>
     </div>
   );
