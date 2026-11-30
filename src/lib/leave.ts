@@ -25,8 +25,12 @@ export function typeBalance(s: FirmSettings, t: LeaveType, reqs: { type_id?: str
   return { used, left: Math.max(0, Number(t.days) - used), limit: Number(t.days) };
 }
 
-export const typesFor = (s: FirmSettings | null | undefined, workType?: string | null) =>
-  (s?.leave_types ?? []).filter((t) => !t.permanent_only || !["probation", "temporary"].includes(workType ?? ""));
+/** Who a type is for: everyone, permanent staff, or probation (and temporary) staff. */
+export const whoOf = (t: LeaveType) => t.for ?? (t.permanent_only ? "permanent" : "all");
+export function typesFor(s: FirmSettings | null | undefined, workType?: string | null) {
+  const onProbation = ["probation", "temporary"].includes(workType ?? "");
+  return (s?.leave_types ?? []).filter((t) => whoOf(t) === "all" || (whoOf(t) === "probation") === onProbation);
+}
 
 /** "Casual leave / किरकोळ रजा · Paid" for lists; falls back to Paid/Unpaid for requests made before types existed. */
 export const leaveTypeLabel = (r: { kind: string; type_name?: string | null; type_name_mr?: string | null }) =>

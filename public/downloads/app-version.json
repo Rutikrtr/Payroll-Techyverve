@@ -1,7 +1,7 @@
 {
-  "versionCode": 23,
-  "versionName": "2.8.1",
+  "versionCode": 24,
+  "versionName": "2.8.2",
   "url": "https://payroll.techyverve.workers.dev/downloads/techyverve.apk",
-  "notes": "Leave type names in Marathi.",
+  "notes": "Leave types per staff type (everyone, permanent, probation).",
   "minVersionCode": 0
 }

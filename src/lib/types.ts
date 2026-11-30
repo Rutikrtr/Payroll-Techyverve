@@ -122,7 +122,8 @@ export type Shift = { id: string; name: string; start: string; end: string; grac
 export type LeaveRule = { mode: "monthly" | "yearly"; days: number };
 /** Paid leave per employee type. year_start: 1 = January, 4 = April (yearly quotas reset then). */
 /** A leave type set by the firm admin (Casual leave / CL …): paid or unpaid, with a quota per leave year, per month, or none. */
-export type LeaveType = { id: string; name: string; /** Marathi name (English + Marathi firms) */ name_mr?: string | null; code: string; paid: boolean; quota: "yearly" | "monthly" | "none"; days: number; permanent_only?: boolean };
+export type LeaveType = { id: string; name: string; /** Marathi name (English + Marathi firms) */ name_mr?: string | null; code: string; paid: boolean; quota: "yearly" | "monthly" | "none"; days: number;
+  /** who can use it (older types used permanent_only) */ for?: "all" | "permanent" | "probation"; permanent_only?: boolean };
 export type LeavePolicy = { year_start?: 1 | 4; permanent?: LeaveRule; probation?: LeaveRule };
 
 /** Travel allowance rate per km by one-way distance in km. */

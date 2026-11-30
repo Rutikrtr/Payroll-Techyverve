@@ -1,10 +1,11 @@
+import { whoOf } from "../../lib/leave";
 import { hasFeature } from "../../lib/features";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { CalendarDays, LogOut, Plus, Save, Trash2 } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import { useAuth } from "../../lib/auth";
-import type { CustomComponent, FirmSettings, Holiday, LeavePolicy, LeaveRule, LeaveType, PtSlab, Shift, SlipTemplate } from "../../lib/types";
+import type { CustomComponent, FirmSettings, Holiday, LeaveType, PtSlab, Shift, SlipTemplate } from "../../lib/types";
 import { Button, cx, Empty, Field, IconButton, PageHeader, Skeleton, Switch, Tabs, useToast } from "../../components/ui";
 import { useSettings, invalidate } from "../../lib/hooks";
 import { Loans, PayHeads } from "./PayHeadsLoans";
@@ -376,87 +377,67 @@ function ShiftsEditor({ s, up, verifyOn }: { s: FirmSettings; up: (p: Partial<Fi
 }
 
 const DEFAULT_TYPES: LeaveType[] = [
-  { id: "cl", name: "Casual leave", name_mr: "किरकोळ रजा", code: "CL", paid: true, quota: "yearly", days: 8 },
-  { id: "sl", name: "Sick leave", name_mr: "आजारपणाची रजा", code: "SL", paid: true, quota: "yearly", days: 7 },
-  { id: "el", name: "Earned leave", name_mr: "अर्जित रजा", code: "EL", paid: true, quota: "yearly", days: 15, permanent_only: true },
-  { id: "lwp", name: "Leave without pay", name_mr: "बिनपगारी रजा", code: "LWP", paid: false, quota: "none", days: 0 },
+  { id: "cl", name: "Casual leave", name_mr: "किरकोळ रजा", code: "CL", paid: true, quota: "yearly", days: 8, for: "all" },
+  { id: "sl", name: "Sick leave", name_mr: "आजारपणाची रजा", code: "SL", paid: true, quota: "yearly", days: 7, for: "all" },
+  { id: "el", name: "Earned leave", name_mr: "अर्जित रजा", code: "EL", paid: true, quota: "yearly", days: 15, for: "permanent" },
+  { id: "lwp", name: "Leave without pay", name_mr: "बिनपगारी रजा", code: "LWP", paid: false, quota: "none", days: 0, for: "all" },
 ];
 
-/** Leave: one simple paid-leave pool, or named leave types (CL, SL, EL, LWP…) each with its own quota. */
+/** A firm still on the old single paid-leave rule: the same rule written as leave types (shown until saved). */
+function typesFromPolicy(s: FirmSettings): LeaveType[] {
+  const p = s.leave_policy ?? {};
+  if (!p.permanent && !p.probation) return DEFAULT_TYPES;
+  const perm = p.permanent ?? { mode: "monthly" as const, days: Number(s.paid_leaves_per_month) || 0 };
+  const prob = p.probation ?? { mode: "monthly" as const, days: 0 };
+  return [
+    { id: "pl", name: "Paid leave", name_mr: "पगारी रजा", code: "PL", paid: true, quota: perm.mode, days: perm.days, for: "permanent" },
+    ...(prob.days > 0 ? [{ id: "plp", name: "Paid leave (probation)", name_mr: "पगारी रजा (परिविक्षा)", code: "PLP", paid: true, quota: prob.mode, days: prob.days, for: "probation" as const }] : []),
+    { id: "lwp", name: "Leave without pay", name_mr: "बिनपगारी रजा", code: "LWP", paid: false, quota: "none", days: 0, for: "all" },
+  ];
+}
+
+/** Leave: one list of leave types (CL, SL, EL, LWP…), each with pay, quota and who can use it. */
 function LeaveSettings({ s, up }: { s: FirmSettings; up: (p: Partial<FirmSettings>) => void }) {
   const { firm } = useAuth();
   const marathi = firm?.language === "en_mr"; // set by the super admin: English + Marathi
-  const types = s.leave_types ?? [];
-  const on = types.length > 0;
+  const saved = s.leave_types ?? [];
+  const draft = saved.length === 0; // not set up yet: show the firm's current rule as types
+  const types = draft ? typesFromPolicy(s) : saved;
   const p = s.leave_policy ?? {};
   const setTypes = (next: LeaveType[]) => up({ leave_types: next });
   const set = (i: number, patch: Partial<LeaveType>) => setTypes(types.map((x, j) => (j === i ? { ...x, ...patch } : x)));
   return (
     <div className="space-y-4">
-      <div className="inline-flex rounded-lg bg-canvas p-0.5 ring-1 ring-line">
-        {([["pool", "One paid-leave pool"], ["types", "Leave types (CL, SL, EL…)"]] as const).map(([k, l]) => {
-          const active = (k === "types") === on;
-          return <button key={k} type="button" aria-pressed={active} onClick={() => setTypes(k === "types" ? (types.length ? types : DEFAULT_TYPES) : [])}
-            className={cx("h-8 cursor-pointer rounded-md px-3 text-[13px] font-medium transition-colors", active ? "bg-white text-ink shadow-sm" : "text-ink-3 hover:text-ink")}>{l}</button>;
-        })}
+      {draft && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-amber-50 px-4 py-3 text-[13px] text-amber-900 ring-1 ring-amber-200">
+          <span>These leave types are made from your current paid-leave rule. Check them, then press <b>Save changes</b> to start using them.</span>
+          <Button size="sm" onClick={() => setTypes(types)}>Use these</Button>
+        </div>
+      )}
+      <div className="overflow-x-auto rounded-xl ring-1 ring-line">
+        <table className={cx("w-full text-[13px]", marathi ? "min-w-[1090px]" : "min-w-[930px]")}>
+          <thead><tr><th className="th">Leave type</th>{marathi && <th className="th">Marathi name</th>}<th className="th w-24">Short code</th><th className="th">Pay</th><th className="th">Quota</th><th className="th w-24">Days</th><th className="th">Who</th><th className="th w-10" /></tr></thead>
+          <tbody>{types.map((x, i) => (
+            <tr key={x.id}>
+              <td className="td"><input className="input h-9 min-w-[150px]" value={x.name} onChange={(e) => set(i, { name: e.target.value })} /></td>
+              {marathi && <td className="td"><input className="input h-9 min-w-[140px]" lang="mr" placeholder="उदा. किरकोळ रजा" aria-label={`Marathi name for ${x.name}`} value={x.name_mr ?? ""} onChange={(e) => set(i, { name_mr: e.target.value || null })} /></td>}
+              <td className="td"><input className="input h-9 uppercase" maxLength={6} value={x.code} onChange={(e) => set(i, { code: e.target.value.toUpperCase() })} /></td>
+              <td className="td"><select className="input h-9 min-w-[170px]" value={x.paid ? "paid" : "unpaid"} onChange={(e) => set(i, { paid: e.target.value === "paid" })}><option value="paid">Paid</option><option value="unpaid">Unpaid (salary cut)</option></select></td>
+              <td className="td"><select className="input h-9 min-w-[130px]" value={x.quota} onChange={(e) => set(i, { quota: e.target.value as LeaveType["quota"] })}><option value="yearly">Per year</option><option value="monthly">Per month</option><option value="none">No limit</option></select></td>
+              <td className="td"><input className="input num h-9 w-20" type="number" min={0} step={0.5} disabled={x.quota === "none"} value={x.quota === "none" ? "" : x.days} placeholder="—" onChange={(e) => set(i, { days: Number(e.target.value) || 0 })} /></td>
+              <td className="td"><select className="input h-9 min-w-[185px]" value={whoOf(x)} onChange={(e) => set(i, { for: e.target.value as LeaveType["for"], permanent_only: undefined })}><option value="all">Everyone</option><option value="permanent">Permanent staff</option><option value="probation">Probation staff</option></select></td>
+              <td className="td"><IconButton label={`Remove ${x.name}`} onClick={() => setTypes(types.filter((_, j) => j !== i))}><Trash2 className="size-4" /></IconButton></td>
+            </tr>
+          ))}</tbody>
+        </table>
       </div>
-      {!on ? <LeavePolicyEditor s={s} up={up} /> : (
-        <>
-          <div className="overflow-x-auto rounded-xl ring-1 ring-line">
-            <table className={cx("w-full text-[13px]", marathi ? "min-w-[880px]" : "min-w-[720px]")}>
-              <thead><tr><th className="th">Leave type</th>{marathi && <th className="th">Marathi name</th>}<th className="th w-24">Short code</th><th className="th w-32">Pay</th><th className="th w-40">Quota</th><th className="th w-28">Days</th><th className="th">Who</th><th className="th w-10" /></tr></thead>
-              <tbody>{types.map((x, i) => (
-                <tr key={x.id}>
-                  <td className="td"><input className="input h-9 min-w-[150px]" value={x.name} onChange={(e) => set(i, { name: e.target.value })} /></td>
-                  {marathi && <td className="td"><input className="input h-9 min-w-[140px]" lang="mr" placeholder="उदा. किरकोळ रजा" aria-label={`Marathi name for ${x.name}`} value={x.name_mr ?? ""} onChange={(e) => set(i, { name_mr: e.target.value || null })} /></td>}
-                  <td className="td"><input className="input h-9 uppercase" maxLength={6} value={x.code} onChange={(e) => set(i, { code: e.target.value.toUpperCase() })} /></td>
-                  <td className="td"><select className="input h-9" value={x.paid ? "paid" : "unpaid"} onChange={(e) => set(i, { paid: e.target.value === "paid" })}><option value="paid">Paid</option><option value="unpaid">Unpaid (salary cut)</option></select></td>
-                  <td className="td"><select className="input h-9" value={x.quota} onChange={(e) => set(i, { quota: e.target.value as LeaveType["quota"] })}><option value="yearly">Per year</option><option value="monthly">Per month</option><option value="none">No limit</option></select></td>
-                  <td className="td"><input className="input num h-9 w-20" type="number" min={0} step={0.5} disabled={x.quota === "none"} value={x.quota === "none" ? "" : x.days} placeholder="—" onChange={(e) => set(i, { days: Number(e.target.value) || 0 })} /></td>
-                  <td className="td"><select className="input h-9" value={x.permanent_only ? "perm" : "all"} onChange={(e) => set(i, { permanent_only: e.target.value === "perm" })}><option value="all">Everyone</option><option value="perm">Permanent staff only</option></select></td>
-                  <td className="td"><IconButton label={`Remove ${x.name}`} onClick={() => setTypes(types.filter((_, j) => j !== i))}><Trash2 className="size-4" /></IconButton></td>
-                </tr>
-              ))}</tbody>
-            </table>
-          </div>
-          <div className="flex flex-wrap items-end gap-4">
-            <Button size="sm" variant="secondary" icon={<Plus className="size-4" />} onClick={() => setTypes([...types, { id: crypto.randomUUID().slice(0, 8), name: "New leave", code: "NL", paid: true, quota: "yearly", days: 0 }])}>Add leave type</Button>
-            <Field label="Leave year starts in" hint="Yearly quotas reset on this date" className="max-w-xs">
-              <select className="input" value={p.year_start ?? 1} onChange={(e) => up({ leave_policy: { ...p, year_start: Number(e.target.value) as 1 | 4 } })}><option value={1}>January (Jan–Dec)</option><option value={4}>April (Apr–Mar)</option></select>
-            </Field>
-          </div>
-          <p className="text-[12px] text-ink-3">Employees pick a type when they apply and see what's left. An application beyond the quota is refused, so they choose another type (e.g. Leave without pay). Pending and approved leave count; cancelled or rejected leave gives the days back. Unused days don't carry forward.</p>
-        </>
-      )}
-    </div>
-  );
-}
-
-/** Paid leave by employee type: per month, or a yearly quota (e.g. 12 days a year) that resets in January or April. */
-function LeavePolicyEditor({ s, up }: { s: FirmSettings; up: (p: Partial<FirmSettings>) => void }) {
-  const base = Number(s.paid_leaves_per_month) || 0;
-  const p = s.leave_policy ?? {};
-  const perm = p.permanent ?? { mode: "monthly" as const, days: base };
-  const prob = p.probation ?? { mode: "monthly" as const, days: 0 };
-  const set = (patch: Partial<LeavePolicy>) => up({ leave_policy: { year_start: p.year_start ?? 1, permanent: perm, probation: prob, ...patch } });
-  const row = (label: string, desc: string, r: LeaveRule, key: "permanent" | "probation") => (
-    <div className="grid items-end gap-3 rounded-xl p-4 ring-1 ring-line sm:grid-cols-[1fr_180px_140px]">
-      <div><div className="text-[14px] font-medium">{label}</div><div className="text-[12px] text-ink-3">{desc}</div></div>
-      <Field label="Given"><select className="input" value={r.mode} onChange={(e) => set({ [key]: { ...r, mode: e.target.value as LeaveRule["mode"] } })}><option value="monthly">Every month</option><option value="yearly">Per year (quota)</option></select></Field>
-      <Field label={r.mode === "yearly" ? "Days per year" : "Days per month"}><input className="input num" type="number" min={0} step={0.5} value={r.days} onChange={(e) => set({ [key]: { ...r, days: Number(e.target.value) || 0 } })} /></Field>
-    </div>
-  );
-  const yearly = perm.mode === "yearly" || prob.mode === "yearly";
-  return (
-    <div className="space-y-3">
-      {row("Permanent employees", "Regular, confirmed staff", perm, "permanent")}
-      {row("Probation employees", "New joiners on probation (also used for temporary staff)", prob, "probation")}
-      {yearly && (
+      <div className="flex flex-wrap items-end gap-4">
+        <Button size="sm" variant="secondary" icon={<Plus className="size-4" />} onClick={() => setTypes([...types, { id: crypto.randomUUID().slice(0, 8), name: "New leave", code: "NL", paid: true, quota: "yearly", days: 0, for: "all" }])}>Add leave type</Button>
         <Field label="Leave year starts in" hint="Yearly quotas reset on this date" className="max-w-xs">
-          <select className="input" value={p.year_start ?? 1} onChange={(e) => set({ year_start: Number(e.target.value) as 1 | 4 })}><option value={1}>January (Jan–Dec)</option><option value={4}>April (Apr–Mar)</option></select>
+          <select className="input" value={p.year_start ?? 1} onChange={(e) => up({ leave_policy: { ...p, year_start: Number(e.target.value) as 1 | 4 } })}><option value={1}>January (Jan–Dec)</option><option value={4}>April (Apr–Mar)</option></select>
         </Field>
-      )}
-      <p className="text-[12px] text-ink-3">Set each employee's type (Permanent / Probation) in Employees → Work type. Unused monthly leave does not carry forward; a yearly quota can be used any month until the year ends.</p>
+      </div>
+      <p className="text-[12px] text-ink-3">Employees see only the leave types for their staff type (set in Employees → Work type; temporary staff count as probation). They pick a type when they apply and see what's left; leave beyond the quota is refused, so they choose another type such as Leave without pay. Pending and approved leave count; cancelled or rejected leave gives the days back. Unused days don't carry forward.</p>
     </div>
   );
 }
