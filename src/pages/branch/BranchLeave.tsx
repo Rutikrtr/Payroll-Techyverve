@@ -1,3 +1,4 @@
+import { leaveTypeLabel } from "../../lib/leave";
 import { useCallback, useEffect, useState } from "react";
 import { CalendarCheck, Check, Download, FileText, X } from "lucide-react";
 import { supabase } from "../../lib/supabase";
@@ -43,7 +44,7 @@ export default function BranchLeave() {
     <li key={r.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
       <div className="min-w-0 flex-1">
         <div className="font-medium">{r.employees.full_name} <span className="text-[12px] font-normal text-ink-3">· {r.employees.emp_code}</span></div>
-        <div className="text-[13px] text-ink-3">{dateLabel(r.from_date)}{r.to_date !== r.from_date && ` – ${dateLabel(r.to_date)}`} · {r.half_day ? "Half day" : `${days(r.from_date, r.to_date)} day${days(r.from_date, r.to_date) > 1 ? "s" : ""}`} · {r.kind === "paid" ? "Paid" : "Unpaid"}</div>
+        <div className="text-[13px] text-ink-3">{dateLabel(r.from_date)}{r.to_date !== r.from_date && ` – ${dateLabel(r.to_date)}`} · {r.half_day ? "Half day" : `${days(r.from_date, r.to_date)} day${days(r.from_date, r.to_date) > 1 ? "s" : ""}`} · {leaveTypeLabel(r)}</div>
       </div>
       {!(r.status === "pending" && r.branch_status === "pending") && <Badge tone={r.status === "approved" ? "ok" : r.status === "rejected" ? "bad" : r.status === "cancelled" ? "neutral" : "warn"}>{leaveStage(r)}</Badge>}
       <div className="flex gap-2">

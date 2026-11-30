@@ -1,7 +1,7 @@
 {
-  "versionCode": 21,
-  "versionName": "2.7.7",
+  "versionCode": 22,
+  "versionName": "2.8.0",
   "url": "https://payroll.techyverve.workers.dev/downloads/techyverve.apk",
-  "notes": "Shows a clear message when there is no internet.",
+  "notes": "Leave types: choose Casual, Sick, Earned or other leave and see what is left for each.",
   "minVersionCode": 0
 }

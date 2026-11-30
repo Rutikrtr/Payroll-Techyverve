@@ -52,6 +52,7 @@ export interface FirmSettings {
   mid_check_time?: string | null; mid_check_window?: number | null; mid_check_since?: string | null;
   /** missed verification in payroll: only record it, half day, or absent */ mid_missed_rule?: "none" | "half_day" | "absent";
   leave_policy?: LeavePolicy | null;
+  /** when set, employees choose one of these types; the simple leave_policy pool is not used */ leave_types?: LeaveType[] | null;
   travel_slabs?: TravelSlab[] | null;
   tds_enabled: boolean; tds_rate: number;
   custom_components: CustomComponent[];
@@ -120,6 +121,8 @@ export type Shift = { id: string; name: string; start: string; end: string; grac
 
 export type LeaveRule = { mode: "monthly" | "yearly"; days: number };
 /** Paid leave per employee type. year_start: 1 = January, 4 = April (yearly quotas reset then). */
+/** A leave type set by the firm admin (Casual leave / CL …): paid or unpaid, with a quota per leave year, per month, or none. */
+export type LeaveType = { id: string; name: string; code: string; paid: boolean; quota: "yearly" | "monthly" | "none"; days: number; permanent_only?: boolean };
 export type LeavePolicy = { year_start?: 1 | 4; permanent?: LeaveRule; probation?: LeaveRule };
 
 /** Travel allowance rate per km by one-way distance in km. */

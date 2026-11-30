@@ -4,7 +4,7 @@ import { useSearchParams } from "react-router-dom";
 import { CalendarDays, LogOut, Plus, Save, Trash2 } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import { useAuth } from "../../lib/auth";
-import type { CustomComponent, FirmSettings, Holiday, LeavePolicy, LeaveRule, PtSlab, Shift, SlipTemplate } from "../../lib/types";
+import type { CustomComponent, FirmSettings, Holiday, LeavePolicy, LeaveRule, LeaveType, PtSlab, Shift, SlipTemplate } from "../../lib/types";
 import { Button, cx, Empty, Field, IconButton, PageHeader, Skeleton, Switch, Tabs, useToast } from "../../components/ui";
 import { useSettings, invalidate } from "../../lib/hooks";
 import { Loans, PayHeads } from "./PayHeadsLoans";
@@ -125,7 +125,7 @@ export default function Settings() {
               )}
             </div>
           </Card>
-          <Card title="Paid leave" description="How many paid leave days each type of employee gets. Leave beyond this becomes loss of pay."><LeavePolicyEditor s={s} up={up} /></Card>
+          <Card title="Leave" description="How leave works for your employees."><LeaveSettings s={s} up={up} /></Card>
           <Card title="Unmarked days">
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Treat unmarked working days as">
@@ -371,6 +371,60 @@ function ShiftsEditor({ s, up, verifyOn }: { s: FirmSettings; up: (p: Partial<Fi
       )}
       {verifyOn && shifts.length > 0 && <p className="text-[12px] text-ink-3">Leave "Verify at" empty for a shift that doesn't need the mid-shift scan.</p>}
       <Button size="sm" variant="secondary" icon={<Plus className="size-4" />} onClick={add}>Add shift</Button>
+    </div>
+  );
+}
+
+const DEFAULT_TYPES: LeaveType[] = [
+  { id: "cl", name: "Casual leave", code: "CL", paid: true, quota: "yearly", days: 8 },
+  { id: "sl", name: "Sick leave", code: "SL", paid: true, quota: "yearly", days: 7 },
+  { id: "el", name: "Earned leave", code: "EL", paid: true, quota: "yearly", days: 15, permanent_only: true },
+  { id: "lwp", name: "Leave without pay", code: "LWP", paid: false, quota: "none", days: 0 },
+];
+
+/** Leave: one simple paid-leave pool, or named leave types (CL, SL, EL, LWP…) each with its own quota. */
+function LeaveSettings({ s, up }: { s: FirmSettings; up: (p: Partial<FirmSettings>) => void }) {
+  const types = s.leave_types ?? [];
+  const on = types.length > 0;
+  const p = s.leave_policy ?? {};
+  const setTypes = (next: LeaveType[]) => up({ leave_types: next });
+  const set = (i: number, patch: Partial<LeaveType>) => setTypes(types.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+  return (
+    <div className="space-y-4">
+      <div className="inline-flex rounded-lg bg-canvas p-0.5 ring-1 ring-line">
+        {([["pool", "One paid-leave pool"], ["types", "Leave types (CL, SL, EL…)"]] as const).map(([k, l]) => {
+          const active = (k === "types") === on;
+          return <button key={k} type="button" aria-pressed={active} onClick={() => setTypes(k === "types" ? (types.length ? types : DEFAULT_TYPES) : [])}
+            className={cx("h-8 cursor-pointer rounded-md px-3 text-[13px] font-medium transition-colors", active ? "bg-white text-ink shadow-sm" : "text-ink-3 hover:text-ink")}>{l}</button>;
+        })}
+      </div>
+      {!on ? <LeavePolicyEditor s={s} up={up} /> : (
+        <>
+          <div className="overflow-x-auto rounded-xl ring-1 ring-line">
+            <table className="w-full min-w-[720px] text-[13px]">
+              <thead><tr><th className="th">Leave type</th><th className="th w-24">Short code</th><th className="th w-32">Pay</th><th className="th w-40">Quota</th><th className="th w-28">Days</th><th className="th">Who</th><th className="th w-10" /></tr></thead>
+              <tbody>{types.map((x, i) => (
+                <tr key={x.id}>
+                  <td className="td"><input className="input h-9 min-w-[150px]" value={x.name} onChange={(e) => set(i, { name: e.target.value })} /></td>
+                  <td className="td"><input className="input h-9 uppercase" maxLength={6} value={x.code} onChange={(e) => set(i, { code: e.target.value.toUpperCase() })} /></td>
+                  <td className="td"><select className="input h-9" value={x.paid ? "paid" : "unpaid"} onChange={(e) => set(i, { paid: e.target.value === "paid" })}><option value="paid">Paid</option><option value="unpaid">Unpaid (salary cut)</option></select></td>
+                  <td className="td"><select className="input h-9" value={x.quota} onChange={(e) => set(i, { quota: e.target.value as LeaveType["quota"] })}><option value="yearly">Per year</option><option value="monthly">Per month</option><option value="none">No limit</option></select></td>
+                  <td className="td"><input className="input num h-9 w-20" type="number" min={0} step={0.5} disabled={x.quota === "none"} value={x.quota === "none" ? "" : x.days} placeholder="—" onChange={(e) => set(i, { days: Number(e.target.value) || 0 })} /></td>
+                  <td className="td"><select className="input h-9" value={x.permanent_only ? "perm" : "all"} onChange={(e) => set(i, { permanent_only: e.target.value === "perm" })}><option value="all">Everyone</option><option value="perm">Permanent staff only</option></select></td>
+                  <td className="td"><IconButton label={`Remove ${x.name}`} onClick={() => setTypes(types.filter((_, j) => j !== i))}><Trash2 className="size-4" /></IconButton></td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
+          <div className="flex flex-wrap items-end gap-4">
+            <Button size="sm" variant="secondary" icon={<Plus className="size-4" />} onClick={() => setTypes([...types, { id: crypto.randomUUID().slice(0, 8), name: "New leave", code: "NL", paid: true, quota: "yearly", days: 0 }])}>Add leave type</Button>
+            <Field label="Leave year starts in" hint="Yearly quotas reset on this date" className="max-w-xs">
+              <select className="input" value={p.year_start ?? 1} onChange={(e) => up({ leave_policy: { ...p, year_start: Number(e.target.value) as 1 | 4 } })}><option value={1}>January (Jan–Dec)</option><option value={4}>April (Apr–Mar)</option></select>
+            </Field>
+          </div>
+          <p className="text-[12px] text-ink-3">Employees pick a type when they apply and see what's left. An application beyond the quota is refused, so they choose another type (e.g. Leave without pay). Pending and approved leave count; cancelled or rejected leave gives the days back. Unused days don't carry forward.</p>
+        </>
+      )}
     </div>
   );
 }

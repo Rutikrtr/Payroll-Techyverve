@@ -1,3 +1,4 @@
+import { leaveTypeLabel, typeBalance, typesFor } from "../../lib/leave";
 import { useEffect, useState, type FormEvent } from "react";
 import { CalendarPlus, Download, ReceiptIndianRupee, X } from "lucide-react";
 import { supabase } from "../../lib/supabase";
@@ -11,7 +12,7 @@ import { leaveRule, leaveYearStart } from "../../lib/payroll";
 import type { Employee } from "../../lib/types";
 import { ClaimApplication, LeaveApplication, leaveStage } from "../../components/Application";
 
-export type LeaveReq = { id: string; from_date: string; to_date: string; kind: "paid" | "unpaid"; half_day?: boolean; reason: string | null; status: string; hr_note: string | null; created_at: string;
+export type LeaveReq = { id: string; from_date: string; to_date: string; kind: "paid" | "unpaid"; type_id?: string | null; type_name?: string | null; half_day?: boolean; reason: string | null; status: string; hr_note: string | null; created_at: string;
   decided_at?: string | null; decided_by_name?: string | null; branch_status?: "pending" | "approved" | "rejected" | null; branch_by_name?: string | null; branch_at?: string | null; branch_note?: string | null };
 export type Claim = { id: string; claim_date: string; category: string; amount: number; note: string | null; status: string; hr_note: string | null; created_at: string; decided_at?: string | null; decided_by_name?: string | null };
 
@@ -28,10 +29,14 @@ export default function MyRequests({ me }: { me: Employee }) {
   const [leaves, setLeaves] = useState<LeaveReq[] | null>(null);
   const [claims, setClaims] = useState<Claim[] | null>(null);
   const [openReq, setOpenReq] = useState<{ kind: "leave"; l: LeaveReq } | { kind: "claim"; c: Claim } | null>(null);
-  const [leave, setLeave] = useState<{ from: string; to: string; kind: "paid" | "unpaid"; half: boolean; reason: string } | null>(null);
+  const [leave, setLeave] = useState<{ from: string; to: string; kind: "paid" | "unpaid"; type: string; half: boolean; reason: string } | null>(null);
+  // Leave types (when the firm uses them): this employee's types and every pending/approved request for balances.
+  const [typeReqs, setTypeReqs] = useState<{ type_id: string | null; status: string; from_date: string; to_date: string; half_day: boolean }[]>([]);
   const [claim, setClaim] = useState<{ date: string; category: string; amount: string; note: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const { settings } = useSettings();
+  const myTypes = typesFor(settings, me.work_type);
+  const typed = myTypes.length > 0;
   const [used, setUsed] = useState<number | null>(null);
 
   async function load() {
@@ -40,6 +45,12 @@ export default function MyRequests({ me }: { me: Employee }) {
       claimsOn ? supabase.from("reimbursements").select("*").eq("employee_id", me.id).order("claim_date", { ascending: false }).limit(50) : Promise.resolve({ data: [] }),
     ]);
     setLeaves((l as LeaveReq[]) ?? []); setClaims((c as Claim[]) ?? []);
+    if (leaveOn && settings && (settings.leave_types ?? []).length) {
+      // From the start of the earliest quota period that could matter (leave year start, or last month).
+      const since = leaveYearStart(settings, firstOfMonth()) < firstOfMonth() ? leaveYearStart(settings, firstOfMonth()) : firstOfMonth();
+      const { data: tr } = await supabase.from("leave_requests").select("type_id, status, from_date, to_date, half_day").eq("employee_id", me.id).in("status", ["pending", "approved"]).gte("from_date", since);
+      setTypeReqs((tr as typeof typeReqs) ?? []);
+    }
     if (leaveOn && settings) {
       // Paid leave taken this month (or this leave year for a yearly quota) = approved leave in attendance; a paid half day counts 0.5.
       const yearly = leaveRule(settings, me).mode === "yearly";
@@ -63,7 +74,7 @@ export default function MyRequests({ me }: { me: Employee }) {
     e.preventDefault();
     if (leave!.to < leave!.from) return toast("error", "The end date is before the start date.");
     setBusy(true);
-    const { error } = await supabase.from("leave_requests").insert({ firm_id: me.firm_id, employee_id: me.id, from_date: leave!.from, to_date: leave!.to, kind: leave!.kind, half_day: leave!.half && leave!.from === leave!.to, reason: leave!.reason.trim() || null });
+    const { error } = await supabase.from("leave_requests").insert({ firm_id: me.firm_id, employee_id: me.id, from_date: leave!.from, to_date: leave!.to, kind: leave!.kind, type_id: typed ? leave!.type : null, half_day: leave!.half && leave!.from === leave!.to, reason: leave!.reason.trim() || null });
     setBusy(false);
     if (error) return toast("error", error.message);
     toast("ok", "Leave request sent to HR"); setLeave(null); load();
@@ -90,7 +101,22 @@ export default function MyRequests({ me }: { me: Employee }) {
   const period = rule.mode === "yearly" ? "this year" : "this month";
   const left = used == null ? null : Math.max(0, allowed - used);
   const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
-  const balance = leaveOn && settings && left != null ? (
+  const typeBalances = typed && settings ? myTypes.map((t) => ({ t, ...typeBalance(settings, t, typeReqs, today()) })) : [];
+  const balance = typed ? (
+    <div className="relative overflow-hidden rounded-[24px] bg-wine-800 p-5 text-[#fff8fa]">
+      <div className="pointer-events-none absolute -right-12 -top-16 size-44 rounded-full bg-white/10 blur-2xl" aria-hidden />
+      <div className="relative text-[13px] text-white/70">Leave left</div>
+      <div className="relative mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+        {typeBalances.map(({ t, left, limit }) => (
+          <div key={t.id} className="rounded-2xl bg-white/10 px-3 py-2.5">
+            <div className="flex items-center justify-between gap-2 text-[12px] text-white/70"><span className="truncate">{t.name}</span><span className="font-semibold text-white/90">{t.code}</span></div>
+            <div className="num mt-0.5 font-display text-[22px] font-medium leading-tight">{left == null ? "No limit" : <>{fmt(left)}<span className="text-[13px] text-white/60"> / {fmt(limit!)}</span></>}</div>
+            <div className="text-[11px] text-white/60">{t.quota === "monthly" ? "this month" : t.quota === "yearly" ? "this leave year" : t.paid ? "paid" : "unpaid (salary cut)"}</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  ) : leaveOn && settings && left != null ? (
     <div className="relative overflow-hidden rounded-[24px] bg-wine-800 p-5 text-[#fff8fa]">
       <div className="pointer-events-none absolute -right-12 -top-16 size-44 rounded-full bg-white/10 blur-2xl" aria-hidden />
       <div className="relative flex items-end justify-between gap-3">
@@ -111,7 +137,7 @@ export default function MyRequests({ me }: { me: Employee }) {
     <div className="space-y-4">
       {balance}
       <div className="grid gap-3 sm:grid-cols-2">
-        {leaveOn && <Button className="h-12 !rounded-full" icon={<CalendarPlus className="size-4" />} onClick={() => setLeave({ from: today(), to: today(), kind: "paid", half: false, reason: "" })}>Apply for leave</Button>}
+        {leaveOn && <Button className="h-12 !rounded-full" icon={<CalendarPlus className="size-4" />} onClick={() => setLeave({ from: today(), to: today(), kind: "paid", type: myTypes[0]?.id ?? "", half: false, reason: "" })}>Apply for leave</Button>}
         {claimsOn && <Button variant="secondary" className="h-12 !rounded-full" icon={<ReceiptIndianRupee className="size-4" />} onClick={() => setClaim({ date: today(), category: "Travel", amount: "", note: "" })}>Submit expense claim</Button>}
       </div>
 
@@ -123,7 +149,7 @@ export default function MyRequests({ me }: { me: Employee }) {
               {leaves.map((l) => (
                 <li key={l.id} role="button" tabIndex={0} onClick={() => setOpenReq({ kind: "leave", l })} onKeyDown={(e) => e.key === "Enter" && setOpenReq({ kind: "leave", l })} className="flex cursor-pointer items-start justify-between gap-3 px-5 py-3 transition-colors hover:bg-canvas/60">
                   <div className="min-w-0">
-                    <div className="font-medium">{dateLabel(l.from_date)}{l.to_date !== l.from_date && ` – ${dateLabel(l.to_date)}`} <span className="text-[12px] text-ink-3">· {l.half_day ? "Half day" : `${days(l.from_date, l.to_date)} day${days(l.from_date, l.to_date) > 1 ? "s" : ""}`} · {l.kind === "paid" ? "Paid" : "Unpaid"}</span></div>
+                    <div className="font-medium">{dateLabel(l.from_date)}{l.to_date !== l.from_date && ` – ${dateLabel(l.to_date)}`} <span className="text-[12px] text-ink-3">· {l.half_day ? "Half day" : `${days(l.from_date, l.to_date)} day${days(l.from_date, l.to_date) > 1 ? "s" : ""}`} · {leaveTypeLabel(l)}</span></div>
                     {l.reason && <div className="truncate text-[13px] text-ink-3">{l.reason}</div>}
                     <div className="text-[12px] text-ink-2">{leaveStage(l)}{l.status !== "pending" && (l.decided_by_name || l.branch_by_name) ? ` · ${l.status === "rejected" && l.branch_status === "rejected" ? l.branch_by_name : l.decided_by_name}` : ""}</div>
                   </div>
@@ -175,11 +201,23 @@ export default function MyRequests({ me }: { me: Employee }) {
               <input type="checkbox" className="size-4 accent-[#8a2546]" checked={leave.half} onChange={(e) => setLeave({ ...leave, half: e.target.checked, to: e.target.checked ? leave.from : leave.to })} />
               <span><span className="block text-[14px] font-medium">Half day</span><span className="block text-[12px] text-ink-3">Leave for half of one day (the other half you work)</span></span>
             </label>
+            {typed ? (() => {
+              const chosen = myTypes.find((t) => t.id === leave.type);
+              const b = chosen && settings ? typeBalance(settings, chosen, typeReqs, leave.from) : null;
+              const need = leave.half ? 0.5 : Math.max(1, Math.round((Date.parse(leave.to) - Date.parse(leave.from)) / 86_400_000) + 1);
+              return (
+                <Field label="Leave type" hint={b && b.left != null ? `${fmt(b.left)} of ${fmt(b.limit!)} days left ${chosen!.quota === "monthly" ? "that month" : "that leave year"}${need > b.left ? ` — not enough for ${fmt(need)} day${need > 1 ? "s" : ""}` : ""}` : chosen ? (chosen.paid ? "Paid, no limit" : "Unpaid: salary is cut for these days") : undefined}>
+                  <select className="input" value={leave.type} onChange={(e) => setLeave({ ...leave, type: e.target.value })}>
+                    {myTypes.map((t) => <option key={t.id} value={t.id}>{t.name} ({t.code}){t.paid ? "" : " · unpaid"}</option>)}
+                  </select>
+                </Field>
+              );
+            })() : (
             <Field label="Type">
               <select className="input" value={leave.kind} onChange={(e) => setLeave({ ...leave, kind: e.target.value as "paid" | "unpaid" })}>
                 <option value="paid">Paid leave</option><option value="unpaid">{leave.half ? "Unpaid (half day salary cut)" : "Unpaid leave (salary cut)"}</option>
               </select>
-            </Field>
+            </Field>)}
             <Field label="Reason"><textarea className="input min-h-[72px] py-2" maxLength={300} value={leave.reason} onChange={(e) => setLeave({ ...leave, reason: e.target.value })} /></Field>
           </form>
         )}

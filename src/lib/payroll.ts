@@ -92,7 +92,8 @@ export function computeSlip(
 
   const basis = s.lop_basis === "calendar" ? total : s.lop_basis === "fixed30" ? 30 : workingDays;
   const rule = leaveRule(s, e);
-  const allowance = rule.mode === "yearly" ? Math.max(0, rule.days - (extras.paidLeaveBefore ?? 0)) : rule.days;
+  // With leave types, each type's quota is checked when the employee applies, so approved paid leave is paid in full.
+  const allowance = (s.leave_types ?? []).length ? Infinity : rule.mode === "yearly" ? Math.max(0, rule.days - (extras.paidLeaveBefore ?? 0)) : rule.days;
   const excessLeave = Math.max(0, paidLeave - allowance);
   const latePenalty = s.lates_per_half_day > 0 ? Math.floor(lates / s.lates_per_half_day) * 0.5 : 0;
   const lop = Math.min(basis, absent + unpaid + halfDays * 0.5 + excessLeave + latePenalty + notEmployed);
