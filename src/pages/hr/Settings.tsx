@@ -131,7 +131,13 @@ export default function Settings() {
                     <option value="none">Only record it (no pay cut)</option>
                     <option value="half_day">Count the day as a half day</option>
                     <option value="absent">Count the day as absent</option>
+                    <option value="count">Half-day cut after a number of misses</option>
                   </select>
+                </Field>
+              )}
+              {hasFeature(myFirm, "mid_verify") && s.mid_missed_rule === "count" && (
+                <Field label="Missed verifications per half-day cut" hint="In a month. 3 = every 3rd miss cuts half a day">
+                  <input className="input num" type="number" min={1} max={31} value={s.mid_missed_per_half_day ?? 3} onChange={(e) => up({ mid_missed_per_half_day: Math.min(31, Math.max(1, Math.floor(Number(e.target.value) || 1))) })} />
                 </Field>
               )}
             </div>

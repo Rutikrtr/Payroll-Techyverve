@@ -50,7 +50,8 @@ export interface FirmSettings {
   shifts?: Shift[] | null;
   /** mid-shift verification (feature "mid_verify"): time for the firm, and how many minutes the window stays open */
   mid_check_time?: string | null; mid_check_window?: number | null; mid_check_since?: string | null;
-  /** missed verification in payroll: only record it, half day, or absent */ mid_missed_rule?: "none" | "half_day" | "absent";
+  /** missed verification in payroll: only record it, half day, or absent */ mid_missed_rule?: "none" | "half_day" | "absent" | "count";
+  /** with mid_missed_rule "count": every this many missed verifications in a month = one half-day cut */ mid_missed_per_half_day?: number;
   leave_policy?: LeavePolicy | null;
   /** when set, employees choose one of these types; the simple leave_policy pool is not used */ leave_types?: LeaveType[] | null;
   travel_slabs?: TravelSlab[] | null;

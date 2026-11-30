@@ -31,16 +31,29 @@ export function applyMissedRule<R extends { date: string; status: string; check_
 ): { rows: R[]; missed: number } {
   const rule = s?.mid_missed_rule ?? "none";
   if (!hasFeature(firm, "mid_verify") || rule === "none") return { rows, missed: 0 };
+  const every = missedEvery(s);
   let missed = 0;
-  const out = rows.map((r) => {
-    if (r.status !== "present" && r.status !== "half_day") return r;
+  // In date order, so with the "count" rule the 3rd, 6th, ... miss of the month is the day that gets the cut.
+  const order = rows.map((r, i) => [r, i] as const).sort((a, b) => (a[0].date < b[0].date ? -1 : a[0].date > b[0].date ? 1 : 0));
+  const out = rows.slice();
+  for (const [r, i] of order) {
+    if (r.status !== "present" && r.status !== "half_day") continue;
     const w = verifyWindow(s, firm, e, rosterDayOf?.(r.date) ?? null); // that day's shift (weekly roster)
-    if (verifyState(w, r, r.date === todayYmd, nowHHMM) !== "missed") return r;
+    if (verifyState(w, r, r.date === todayYmd, nowHHMM) !== "missed") continue;
     missed++;
-    return { ...r, status: rule === "absent" ? "absent" : "half_day" };
-  });
+    if (rule === "count") {
+      if (missed % every === 0) out[i] = { ...r, status: r.status === "present" ? "half_day" : "absent" };
+    } else out[i] = { ...r, status: rule === "absent" ? "absent" : "half_day" };
+  }
   return { rows: out, missed };
 }
+
+/** "count" rule: how many missed verifications in a month make one half-day cut. */
+export const missedEvery = (s: FirmSettings | null | undefined) => Math.max(1, Math.floor(Number(s?.mid_missed_per_half_day) || 3));
+
+/** Short label for a missed verification under the firm's rule. */
+export const missedLabel = (s: FirmSettings | null | undefined) =>
+  s?.mid_missed_rule === "half_day" ? "Missed · half day" : s?.mid_missed_rule === "absent" ? "Missed · absent" : s?.mid_missed_rule === "count" ? `Missed · ${missedEvery(s)} = half day` : "Missed";
 
 /** Verification state of one attendance row against the window, for badges. */
 export function verifyState(w: { start: string; end: string; since?: string | null } | null, row: { check_in: string | null; mid_at?: string | null; date?: string } | null | undefined, isToday: boolean, nowHHMM: string) {

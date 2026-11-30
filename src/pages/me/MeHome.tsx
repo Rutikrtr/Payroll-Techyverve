@@ -18,7 +18,7 @@ import { Badge, Button, cx, Empty, Skeleton, Tabs } from "../../components/ui";
 import { STATUS, useSettings } from "../../lib/hooks";
 import { dayKind } from "../../lib/payroll";
 import { daysInMonth, firstOfMonth, money, monthLabel, parseYmd, today, ymd } from "../../lib/format";
-import { verifyState, verifyWindow } from "../../lib/verify";
+import { applyMissedRule, missedEvery, missedLabel, verifyState, verifyWindow } from "../../lib/verify";
 import type { Attendance, Employee, Holiday, Payslip as Slip } from "../../lib/types";
 
 type Tab = "today" | "attendance" | "holidays" | "payslips" | "requests";
@@ -138,7 +138,7 @@ function Today({ me }: { me: Employee }) {
 
           {blocked ? <p className="mt-5 text-[13px] text-white/75">HR has marked today. Contact HR if this is wrong.</p>
             : step === "in" ? <p className="mt-5 text-[13px] text-white/75">Tap the scan button below to check in.</p>
-            : step === "out" && vs === "open" ? <p className="mt-5 rounded-xl bg-white/15 px-3 py-2 text-[13px] font-medium text-white">Verification is open now until {t12(vw!.end)}. Tap the scan button below to verify{settings?.mid_missed_rule === "half_day" ? " (missing it counts as a half day)" : settings?.mid_missed_rule === "absent" ? " (missing it counts as absent)" : ""}.</p>
+            : step === "out" && vs === "open" ? <p className="mt-5 rounded-xl bg-white/15 px-3 py-2 text-[13px] font-medium text-white">Verification is open now until {t12(vw!.end)}. Tap the scan button below to verify{settings?.mid_missed_rule === "half_day" ? " (missing it counts as a half day)" : settings?.mid_missed_rule === "absent" ? " (missing it counts as absent)" : settings?.mid_missed_rule === "count" ? ` (every ${missedEvery(settings)} misses = a half-day cut)` : ""}.</p>
             : step === "out" && vs === "upcoming" ? <p className="mt-5 text-[13px] text-white/75">Scan again to verify between {t12(vw!.start)} and {t12(vw!.end)}, and when you leave.</p>
             : step === "out" ? <p className="mt-5 text-[13px] text-white/75">Tap the scan button below when you leave.</p>
             : <p className="mt-5 text-[13px] text-white/75">See you tomorrow.</p>}
@@ -149,9 +149,66 @@ function Today({ me }: { me: Employee }) {
         <div className="card flex flex-col items-center justify-center rounded-[22px] p-4 text-center"><div className="flex items-center gap-1.5 text-[12px] text-ink-3"><LogOut className="size-3.5" />Check-out</div><div className="num mt-1 font-display text-[22px] font-medium">{t12(row?.check_out ?? null)}</div>{row?.status === "half_day" && <div className="mt-1.5"><Badge tone="warn">Half day</Badge></div>}</div>
         {vw && <div className="card col-span-2 flex items-center justify-between rounded-[22px] px-4 py-3">
           <div className="flex items-center gap-2 text-[13px] text-ink-3"><ShieldCheck className="size-4" />Mid-shift verification · {t12(vw.start)}–{t12(vw.end)}</div>
-          <div className="text-[14px] font-medium">{row?.mid_at ? <span className="text-ok">Verified {t12(row.mid_at)}</span> : vs === "missed" ? <span className="text-bad">{settings?.mid_missed_rule === "half_day" ? "Missed · half day" : settings?.mid_missed_rule === "absent" ? "Missed · absent" : "Missed"}</span> : vs === "open" ? <span className="text-wine-700">Open now</span> : "—"}</div>
+          <div className="text-[14px] font-medium">{row?.mid_at ? <span className="text-ok">Verified {t12(row.mid_at)}</span> : vs === "missed" ? <span className="text-bad">{missedLabel(settings)}</span> : vs === "open" ? <span className="text-wine-700">Open now</span> : "—"}</div>
         </div>}
+        <MonthWatch me={me} roster={myRoster} />
       </section>
+    </div>
+  );
+}
+
+/**
+ * Small "this month" strip on Today: late marks, missed verifications and half days, with how many more before
+ * the next half-day cut, so the employee is warned before it happens.
+ */
+function MonthWatch({ me, roster }: { me: Employee; roster: ReturnType<typeof useRosters>["rosters"] }) {
+  const { settings } = useSettings();
+  const { firm } = useAuth();
+  const [rows, setRows] = useState<Attendance[] | null>(null);
+  useEffect(() => {
+    supabase.from("attendance").select("date,status,check_in,mid_at,is_late").eq("employee_id", me.id).gte("date", firstOfMonth()).lte("date", today())
+      .then(({ data }) => setRows((data as Attendance[]) ?? []));
+  }, [me.id]);
+  if (!rows || !settings) return null;
+  const now = new Date();
+  const hhmm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+  const lates = rows.filter((r) => r.is_late).length;
+  const perLate = Number(settings.lates_per_half_day) || 0;
+  const verifyOn = hasFeature(firm, "mid_verify");
+  const { rows: after } = applyMissedRule(rows, settings, firm, me, today(), hhmm, (d) => rosterEntry(roster, me.id, d));
+  const missed = verifyOn ? rows.filter((r) => verifyState(verifyWindow(settings, firm, me, rosterEntry(roster, me.id, r.date)), r, r.date === today(), hhmm) === "missed").length : 0;
+  const halfDays = after.filter((r) => r.status === "half_day").length;
+  const rule = settings.mid_missed_rule ?? "none";
+
+  type Item = { label: string; value: number; note: string; warn: boolean };
+  const items: Item[] = [];
+  {
+    const cuts = perLate > 0 ? Math.floor(lates / perLate) : 0;
+    const left = perLate > 0 ? perLate - (lates % perLate) : 0;
+    items.push({ label: "Late", value: lates, warn: perLate > 0 && left === 1,
+      note: perLate <= 0 ? "No pay cut" : left === 1 ? "Next late = half-day cut" : `${left} more = half-day cut${cuts ? ` · ${cuts} cut` : ""}` });
+  }
+  if (verifyOn) {
+    const every = missedEvery(settings);
+    const left = every - (missed % every);
+    items.push({ label: "Missed verify", value: missed, warn: rule === "count" ? left === 1 : (rule !== "none" && missed > 0),
+      note: rule === "count" ? (left === 1 ? "Next miss = half-day cut" : `${left} more = half-day cut${Math.floor(missed / every) ? ` · ${Math.floor(missed / every)} cut` : ""}`)
+        : rule === "half_day" ? "Each miss = half day" : rule === "absent" ? "Each miss = absent" : "No pay cut" });
+  }
+  items.push({ label: "Half days", value: halfDays, warn: false, note: "This month" });
+
+  return (
+    <div className="card col-span-2 rounded-[22px] px-4 py-3">
+      <div className="text-[12px] text-ink-3">This month</div>
+      <div className={cx("mt-2 grid gap-2", items.length === 3 ? "grid-cols-3" : "grid-cols-2")}>
+        {items.map((x) => (
+          <div key={x.label} className={cx("rounded-xl px-2.5 py-2", x.warn ? "bg-[#f5b75a]/15 ring-1 ring-inset ring-[#f5b75a]/50" : "bg-ink/[.04]")}>
+            <div className="text-[11px] text-ink-3">{x.label}</div>
+            <div className="num font-display text-[20px] font-medium leading-tight">{x.value}</div>
+            <div className={cx("text-[11px] leading-snug", x.warn ? "font-medium text-[#b26b00] dark:text-[#f5b75a]" : "text-ink-3")}>{x.note}</div>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
