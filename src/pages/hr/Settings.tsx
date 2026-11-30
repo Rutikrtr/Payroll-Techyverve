@@ -376,14 +376,16 @@ function ShiftsEditor({ s, up, verifyOn }: { s: FirmSettings; up: (p: Partial<Fi
 }
 
 const DEFAULT_TYPES: LeaveType[] = [
-  { id: "cl", name: "Casual leave", code: "CL", paid: true, quota: "yearly", days: 8 },
-  { id: "sl", name: "Sick leave", code: "SL", paid: true, quota: "yearly", days: 7 },
-  { id: "el", name: "Earned leave", code: "EL", paid: true, quota: "yearly", days: 15, permanent_only: true },
-  { id: "lwp", name: "Leave without pay", code: "LWP", paid: false, quota: "none", days: 0 },
+  { id: "cl", name: "Casual leave", name_mr: "किरकोळ रजा", code: "CL", paid: true, quota: "yearly", days: 8 },
+  { id: "sl", name: "Sick leave", name_mr: "आजारपणाची रजा", code: "SL", paid: true, quota: "yearly", days: 7 },
+  { id: "el", name: "Earned leave", name_mr: "अर्जित रजा", code: "EL", paid: true, quota: "yearly", days: 15, permanent_only: true },
+  { id: "lwp", name: "Leave without pay", name_mr: "बिनपगारी रजा", code: "LWP", paid: false, quota: "none", days: 0 },
 ];
 
 /** Leave: one simple paid-leave pool, or named leave types (CL, SL, EL, LWP…) each with its own quota. */
 function LeaveSettings({ s, up }: { s: FirmSettings; up: (p: Partial<FirmSettings>) => void }) {
+  const { firm } = useAuth();
+  const marathi = firm?.language === "en_mr"; // set by the super admin: English + Marathi
   const types = s.leave_types ?? [];
   const on = types.length > 0;
   const p = s.leave_policy ?? {};
@@ -401,11 +403,12 @@ function LeaveSettings({ s, up }: { s: FirmSettings; up: (p: Partial<FirmSetting
       {!on ? <LeavePolicyEditor s={s} up={up} /> : (
         <>
           <div className="overflow-x-auto rounded-xl ring-1 ring-line">
-            <table className="w-full min-w-[720px] text-[13px]">
-              <thead><tr><th className="th">Leave type</th><th className="th w-24">Short code</th><th className="th w-32">Pay</th><th className="th w-40">Quota</th><th className="th w-28">Days</th><th className="th">Who</th><th className="th w-10" /></tr></thead>
+            <table className={cx("w-full text-[13px]", marathi ? "min-w-[880px]" : "min-w-[720px]")}>
+              <thead><tr><th className="th">Leave type</th>{marathi && <th className="th">Marathi name</th>}<th className="th w-24">Short code</th><th className="th w-32">Pay</th><th className="th w-40">Quota</th><th className="th w-28">Days</th><th className="th">Who</th><th className="th w-10" /></tr></thead>
               <tbody>{types.map((x, i) => (
                 <tr key={x.id}>
                   <td className="td"><input className="input h-9 min-w-[150px]" value={x.name} onChange={(e) => set(i, { name: e.target.value })} /></td>
+                  {marathi && <td className="td"><input className="input h-9 min-w-[140px]" lang="mr" placeholder="उदा. किरकोळ रजा" aria-label={`Marathi name for ${x.name}`} value={x.name_mr ?? ""} onChange={(e) => set(i, { name_mr: e.target.value || null })} /></td>}
                   <td className="td"><input className="input h-9 uppercase" maxLength={6} value={x.code} onChange={(e) => set(i, { code: e.target.value.toUpperCase() })} /></td>
                   <td className="td"><select className="input h-9" value={x.paid ? "paid" : "unpaid"} onChange={(e) => set(i, { paid: e.target.value === "paid" })}><option value="paid">Paid</option><option value="unpaid">Unpaid (salary cut)</option></select></td>
                   <td className="td"><select className="input h-9" value={x.quota} onChange={(e) => set(i, { quota: e.target.value as LeaveType["quota"] })}><option value="yearly">Per year</option><option value="monthly">Per month</option><option value="none">No limit</option></select></td>

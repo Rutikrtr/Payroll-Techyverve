@@ -50,7 +50,7 @@ export function LeaveApplication({ l, who }: { l: LeaveReq; who?: Who }) {
         {who?.branches?.name && <Row k="Branch" v={who.branches.name} />}
         <Row k="Dates" v={<>{dateLabel(l.from_date)}{l.to_date !== l.from_date && ` – ${dateLabel(l.to_date)}`}</>} />
         <Row k="Length" v={l.half_day ? "Half day" : `${n} day${n > 1 ? "s" : ""}`} />
-        <Row k="Type" v={l.type_name ? `${l.type_name} (${l.kind === "paid" ? "paid" : "unpaid"})` : l.kind === "paid" ? "Paid leave" : "Unpaid leave"} />
+        <Row k="Type" v={l.type_name ? `${l.type_name}${l.type_name_mr ? ` / ${l.type_name_mr}` : ""} (${l.kind === "paid" ? "paid" : "unpaid"})` : l.kind === "paid" ? "Paid leave" : "Unpaid leave"} />
         <Row k="Applied on" v={when(l.created_at)} />
       </dl>
       <div>

@@ -28,6 +28,8 @@ export function typeBalance(s: FirmSettings, t: LeaveType, reqs: { type_id?: str
 export const typesFor = (s: FirmSettings | null | undefined, workType?: string | null) =>
   (s?.leave_types ?? []).filter((t) => !t.permanent_only || !["probation", "temporary"].includes(workType ?? ""));
 
-/** "Casual leave (CL) · Paid" for lists; falls back to Paid/Unpaid for requests made before types existed. */
-export const leaveTypeLabel = (r: { kind: string; type_name?: string | null }) =>
-  r.type_name ? `${r.type_name} · ${r.kind === "paid" ? "Paid" : "Unpaid"}` : r.kind === "paid" ? "Paid" : "Unpaid";
+/** "Casual leave / किरकोळ रजा · Paid" for lists; falls back to Paid/Unpaid for requests made before types existed. */
+export const leaveTypeLabel = (r: { kind: string; type_name?: string | null; type_name_mr?: string | null }) =>
+  r.type_name ? `${r.type_name}${r.type_name_mr ? ` / ${r.type_name_mr}` : ""} · ${r.kind === "paid" ? "Paid" : "Unpaid"}` : r.kind === "paid" ? "Paid" : "Unpaid";
+/** A type's name, with the Marathi name after it when the firm uses both languages. */
+export const typeName = (t: { name: string; name_mr?: string | null }, marathi: boolean) => (marathi && t.name_mr ? `${t.name} / ${t.name_mr}` : t.name);

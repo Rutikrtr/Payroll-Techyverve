@@ -1,7 +1,7 @@
 {
-  "versionCode": 22,
-  "versionName": "2.8.0",
+  "versionCode": 23,
+  "versionName": "2.8.1",
   "url": "https://payroll.techyverve.workers.dev/downloads/techyverve.apk",
-  "notes": "Leave types: choose Casual, Sick, Earned or other leave and see what is left for each.",
+  "notes": "Leave type names in Marathi.",
   "minVersionCode": 0
 }

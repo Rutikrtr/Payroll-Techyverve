@@ -1,4 +1,4 @@
-import { leaveTypeLabel, typeBalance, typesFor } from "../../lib/leave";
+import { leaveTypeLabel, typeBalance, typeName, typesFor } from "../../lib/leave";
 import { useEffect, useState, type FormEvent } from "react";
 import { CalendarPlus, Download, ReceiptIndianRupee, X } from "lucide-react";
 import { supabase } from "../../lib/supabase";
@@ -12,7 +12,7 @@ import { leaveRule, leaveYearStart } from "../../lib/payroll";
 import type { Employee } from "../../lib/types";
 import { ClaimApplication, LeaveApplication, leaveStage } from "../../components/Application";
 
-export type LeaveReq = { id: string; from_date: string; to_date: string; kind: "paid" | "unpaid"; type_id?: string | null; type_name?: string | null; half_day?: boolean; reason: string | null; status: string; hr_note: string | null; created_at: string;
+export type LeaveReq = { id: string; from_date: string; to_date: string; kind: "paid" | "unpaid"; type_id?: string | null; type_name?: string | null; type_name_mr?: string | null; half_day?: boolean; reason: string | null; status: string; hr_note: string | null; created_at: string;
   decided_at?: string | null; decided_by_name?: string | null; branch_status?: "pending" | "approved" | "rejected" | null; branch_by_name?: string | null; branch_at?: string | null; branch_note?: string | null };
 export type Claim = { id: string; claim_date: string; category: string; amount: number; note: string | null; status: string; hr_note: string | null; created_at: string; decided_at?: string | null; decided_by_name?: string | null };
 
@@ -36,6 +36,7 @@ export default function MyRequests({ me }: { me: Employee }) {
   const [busy, setBusy] = useState(false);
   const { settings } = useSettings();
   const myTypes = typesFor(settings, me.work_type);
+  const marathi = firm?.language === "en_mr";
   const typed = myTypes.length > 0;
   const [used, setUsed] = useState<number | null>(null);
 
@@ -109,7 +110,7 @@ export default function MyRequests({ me }: { me: Employee }) {
       <div className="relative mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
         {typeBalances.map(({ t, left, limit }) => (
           <div key={t.id} className="rounded-2xl bg-white/10 px-3 py-2.5">
-            <div className="flex items-center justify-between gap-2 text-[12px] text-white/70"><span className="truncate">{t.name}</span><span className="font-semibold text-white/90">{t.code}</span></div>
+            <div className="flex items-center justify-between gap-2 text-[12px] text-white/70"><span className="truncate">{marathi && t.name_mr ? t.name_mr : t.name}</span><span className="font-semibold text-white/90">{t.code}</span></div>
             <div className="num mt-0.5 font-display text-[22px] font-medium leading-tight">{left == null ? "No limit" : <>{fmt(left)}<span className="text-[13px] text-white/60"> / {fmt(limit!)}</span></>}</div>
             <div className="text-[11px] text-white/60">{t.quota === "monthly" ? "this month" : t.quota === "yearly" ? "this leave year" : t.paid ? "paid" : "unpaid (salary cut)"}</div>
           </div>
@@ -208,7 +209,7 @@ export default function MyRequests({ me }: { me: Employee }) {
               return (
                 <Field label="Leave type" hint={b && b.left != null ? `${fmt(b.left)} of ${fmt(b.limit!)} days left ${chosen!.quota === "monthly" ? "that month" : "that leave year"}${need > b.left ? ` — not enough for ${fmt(need)} day${need > 1 ? "s" : ""}` : ""}` : chosen ? (chosen.paid ? "Paid, no limit" : "Unpaid: salary is cut for these days") : undefined}>
                   <select className="input" value={leave.type} onChange={(e) => setLeave({ ...leave, type: e.target.value })}>
-                    {myTypes.map((t) => <option key={t.id} value={t.id}>{t.name} ({t.code}){t.paid ? "" : " · unpaid"}</option>)}
+                    {myTypes.map((t) => <option key={t.id} value={t.id}>{typeName(t, marathi)} ({t.code}){t.paid ? "" : " · unpaid"}</option>)}
                   </select>
                 </Field>
               );
