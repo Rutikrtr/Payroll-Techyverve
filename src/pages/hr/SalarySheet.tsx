@@ -100,7 +100,7 @@ export default function SalarySheet() {
   const split = !!params.get("split") && groups.length > 1;
   /** One sheet: heading, table and signatures for the given branch groups. */
   const sheet = (gs: typeof groups, title: string | null, key: string) => (
-        <div key={key} className="sh sheet-page mx-auto max-w-[1600px] bg-white p-6 print:p-0">
+        <div key={key} className="sh sheet-page mx-auto max-w-[1600px] overflow-x-auto bg-white p-6 print:overflow-visible print:p-0">
           <div className="mb-3 text-center">
             {wide ? <Banner src={wide} height={64} className="mx-auto" /> : <div className="flex items-center justify-center gap-3">
               {logo && <img src={logo} alt="" style={{ height: 44, width: "auto" }} />}

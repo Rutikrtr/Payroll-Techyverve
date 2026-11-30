@@ -36,6 +36,17 @@ const UNIQUE: Record<string, string[]> = {
   firm_settings: ["firm_id"], login_codes: ["employee_id"], device_bindings: ["employee_id"],
   device_unlinks: ["employee_id"], ai_connections: ["firm_id"],
 };
+/** Tells the "No internet" bar when a request can't reach the server, and when one gets through again. */
+async function netFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  try {
+    const r = await fetch(input, init);
+    window.dispatchEvent(new Event("payverve-net-ok"));
+    return r;
+  } catch (e) {
+    window.dispatchEvent(new Event("payverve-net-fail"));
+    throw e;
+  }
+}
 async function pagedFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const method = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase();
   const raw = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
@@ -43,7 +54,7 @@ async function pagedFetch(input: RequestInfo | URL, init?: RequestInit): Promise
   const m = url.pathname.match(/\/rest\/v1\/([^/]+)$/);
   const accept = new Headers(init?.headers).get("Accept") ?? "";
   if (method !== "GET" || !m || m[1] === "rpc" || url.searchParams.has("limit") || url.searchParams.has("offset") || accept.includes("vnd.pgrst.object")) {
-    return fetch(input, init);
+    return netFetch(input, init);
   }
   // A fixed, unique sort so no row is skipped or repeated between pages.
   const keys = UNIQUE[m[1]] ?? ["id"];
@@ -56,7 +67,7 @@ async function pagedFetch(input: RequestInfo | URL, init?: RequestInit): Promise
   for (let offset = 0, i = 0; i < 500; offset += PAGE, i++) {
     url.searchParams.set("limit", String(PAGE));
     url.searchParams.set("offset", String(offset));
-    const res = await fetch(url.href, init);
+    const res = await netFetch(url.href, init);
     if (!res.ok) return res;
     const rows = await res.json();
     if (!Array.isArray(rows)) return new Response(JSON.stringify(rows), { status: res.status, headers: res.headers });

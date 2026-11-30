@@ -1,4 +1,4 @@
 {
-  "notes": "Each shift can have its own mid-shift verification time.",
+  "notes": "Shows a clear message when there is no internet.",
   "minVersionCode": 0
 }

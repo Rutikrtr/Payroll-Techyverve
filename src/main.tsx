@@ -2,6 +2,7 @@ import React, { lazy, Suspense } from "react";
 import ReactDOM from "react-dom/client";
 import { Capacitor } from "@capacitor/core";
 import NativeShell from "./components/NativeShell";
+import OfflineBar from "./components/OfflineBar";
 
 // Installed desktop app with the title bar hidden: tint the window buttons' strip like the page, not wine.
 const wco = window.matchMedia?.("(display-mode: window-controls-overlay)");
@@ -77,6 +78,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <BrowserRouter>
       <NativeShell />
+      <OfflineBar />
       <AuthProvider>
         <ToastProvider>
           <Suspense fallback={<Spinner />}>
