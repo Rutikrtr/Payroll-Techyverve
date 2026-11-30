@@ -43,6 +43,10 @@ function dayHeading(iso: string) {
 const appliedAt = (iso: string) => new Date(iso).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
 
 /** HR: approve or reject leave applications and expense claims (only the modules the firm has). */
+/** Name for the decide dialog; notes when the branch manager hasn't decided yet (the admin's decision skips that step). */
+const whoOfLeave = (l: { employees: { full_name: string }; branch_status?: string | null }) =>
+  l.branch_status === "pending" ? `${l.employees.full_name} (branch manager hasn't decided yet; your decision is final and skips that step)` : l.employees.full_name;
+
 export default function Requests() {
   const { firm } = useAuth();
   const toast = useToast();
@@ -191,9 +195,9 @@ export default function Requests() {
                     {l.status !== "pending" && (l.decided_by_name || l.branch_by_name) && <div className="mt-0.5 text-[11px] text-ink-3">by {l.status === "rejected" && l.branch_status === "rejected" ? l.branch_by_name : l.decided_by_name} · {short(l.status === "rejected" && l.branch_status === "rejected" ? l.branch_at : l.decided_at)}</div>}</td>
                   <td className="td"><div className="flex justify-end gap-2">
                     <Button size="sm" variant="ghost" icon={<FileText className="size-4" />} onClick={() => setOpen({ kind: "leave", row: l })}>View</Button>
-                    {l.status === "pending" && l.branch_status !== "pending" && <>
-                      <Button size="sm" variant="secondary" icon={<X className="size-4" />} onClick={() => setDecide({ kind: "leave", id: l.id, status: "rejected", who: l.employees.full_name, note: "" })}>Reject</Button>
-                      <Button size="sm" icon={<Check className="size-4" />} onClick={() => setDecide({ kind: "leave", id: l.id, status: "approved", who: l.employees.full_name, note: "" })}>Approve</Button>
+                    {l.status === "pending" && <>
+                      <Button size="sm" variant="secondary" icon={<X className="size-4" />} onClick={() => setDecide({ kind: "leave", id: l.id, status: "rejected", who: whoOfLeave(l), note: "" })}>Reject</Button>
+                      <Button size="sm" icon={<Check className="size-4" />} onClick={() => setDecide({ kind: "leave", id: l.id, status: "approved", who: whoOfLeave(l), note: "" })}>Approve</Button>
                     </>}
                     {l.status === "approved" && <Button size="sm" variant="secondary" icon={<Undo2 className="size-4" />} onClick={() => setDecide({ kind: "leave", id: l.id, status: "cancelled", who: l.employees.full_name, note: "" })}>Cancel leave</Button>}
                   </div></td>
@@ -234,9 +238,9 @@ export default function Requests() {
           <Button variant="secondary" onClick={() => setOpen(null)}>Close</Button>
           <Button variant="secondary" icon={<FileText className="size-4" />} onClick={() => window.open(`/print/${open.kind}/${open.row.id}`, "_blank")}>View A4</Button>
           <Button variant="secondary" icon={<Download className="size-4" />} onClick={() => window.open(`/print/${open.kind}/${open.row.id}?print=1`, "_blank")}>PDF</Button>
-          {open.kind === "leave" && open.row.status === "pending" && open.row.branch_status !== "pending" && <>
-            <Button variant="secondary" icon={<X className="size-4" />} onClick={() => setDecide({ kind: "leave", id: open.row.id, status: "rejected", who: open.row.employees.full_name, note: "" })}>Reject</Button>
-            <Button icon={<Check className="size-4" />} onClick={() => setDecide({ kind: "leave", id: open.row.id, status: "approved", who: open.row.employees.full_name, note: "" })}>Approve</Button></>}
+          {open.kind === "leave" && open.row.status === "pending" && <>
+            <Button variant="secondary" icon={<X className="size-4" />} onClick={() => setDecide({ kind: "leave", id: open.row.id, status: "rejected", who: whoOfLeave(open.row), note: "" })}>Reject</Button>
+            <Button icon={<Check className="size-4" />} onClick={() => setDecide({ kind: "leave", id: open.row.id, status: "approved", who: whoOfLeave(open.row), note: "" })}>Approve</Button></>}
           {open.kind === "claim" && open.row.status === "pending" && <>
             <Button variant="secondary" icon={<X className="size-4" />} onClick={() => setDecide({ kind: "claim", id: open.row.id, status: "rejected", who: open.row.employees.full_name, note: "" })}>Reject</Button>
             <Button icon={<Check className="size-4" />} onClick={() => setDecide({ kind: "claim", id: open.row.id, status: "approved", who: open.row.employees.full_name, note: "" })}>Approve</Button></>}

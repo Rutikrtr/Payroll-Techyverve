@@ -16,9 +16,9 @@ export function leaveStage(l: LeaveReq): string {
 }
 
 /** One approval step: who decided, when, and their remark. */
-function Step({ title, state, by, at, note }: { title: string; state: "done" | "rejected" | "waiting" | "cancelled"; by?: string | null; at?: string | null; note?: string | null }) {
-  const icon = state === "done" ? <CheckCircle2 className="size-5 text-ok" /> : state === "rejected" ? <XCircle className="size-5 text-bad" /> : state === "cancelled" ? <XCircle className="size-5 text-ink-4" /> : <Clock3 className="size-5 text-warn" />;
-  const label = state === "done" ? "Approved" : state === "rejected" ? "Rejected" : state === "cancelled" ? "Cancelled" : "Waiting";
+function Step({ title, state, by, at, note }: { title: string; state: "done" | "rejected" | "waiting" | "cancelled" | "skipped"; by?: string | null; at?: string | null; note?: string | null }) {
+  const icon = state === "done" ? <CheckCircle2 className="size-5 text-ok" /> : state === "rejected" ? <XCircle className="size-5 text-bad" /> : state === "cancelled" || state === "skipped" ? <XCircle className="size-5 text-ink-4" /> : <Clock3 className="size-5 text-warn" />;
+  const label = state === "done" ? "Approved" : state === "rejected" ? "Rejected" : state === "cancelled" ? "Cancelled" : state === "skipped" ? "Skipped · admin decided directly" : "Waiting";
   return (
     <li className="flex gap-3">
       <div className="pt-0.5" aria-hidden>{icon}</div>
@@ -61,7 +61,7 @@ export function LeaveApplication({ l, who }: { l: LeaveReq; who?: Who }) {
       <div>
         <div className="mb-3 text-[13px] font-medium text-ink-2">Approval</div>
         <ol>
-          {l.branch_status && <Step title="Branch manager" state={l.branch_status === "approved" ? "done" : l.branch_status === "rejected" ? "rejected" : l.status === "cancelled" ? "cancelled" : "waiting"} by={l.branch_by_name} at={l.branch_at} note={l.branch_note} />}
+          {l.branch_status && <Step title="Branch manager" state={l.branch_status === "approved" ? "done" : l.branch_status === "rejected" ? "rejected" : l.branch_status === "skipped" ? "skipped" : l.status === "cancelled" ? "cancelled" : "waiting"} by={l.branch_by_name} at={l.branch_at} note={l.branch_note} />}
           {admin && <Step title="Admin" state={admin} by={admin === "waiting" ? null : l.decided_by_name} at={admin === "waiting" ? null : l.decided_at} note={admin === "waiting" ? null : l.hr_note} />}
           {l.status === "cancelled" && !l.decided_by_name && <Step title="Employee" state="cancelled" by="Withdrawn by the employee" />}
         </ol>

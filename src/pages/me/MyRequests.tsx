@@ -13,7 +13,7 @@ import type { Employee } from "../../lib/types";
 import { ClaimApplication, LeaveApplication, leaveStage } from "../../components/Application";
 
 export type LeaveReq = { id: string; from_date: string; to_date: string; kind: "paid" | "unpaid"; type_id?: string | null; type_name?: string | null; type_name_mr?: string | null; half_day_part?: "first" | "second" | null; half_day?: boolean; reason: string | null; status: string; hr_note: string | null; created_at: string;
-  decided_at?: string | null; decided_by_name?: string | null; branch_status?: "pending" | "approved" | "rejected" | null; branch_by_name?: string | null; branch_at?: string | null; branch_note?: string | null };
+  decided_at?: string | null; decided_by_name?: string | null; branch_status?: "pending" | "approved" | "rejected" | "skipped" | null; branch_by_name?: string | null; branch_at?: string | null; branch_note?: string | null };
 export type Claim = { id: string; claim_date: string; category: string; amount: number; note: string | null; status: string; hr_note: string | null; created_at: string; decided_at?: string | null; decided_by_name?: string | null };
 
 export const STATUS_TONE: Record<string, Tone> = { pending: "warn", approved: "ok", paid: "ok", rejected: "bad", cancelled: "neutral" };

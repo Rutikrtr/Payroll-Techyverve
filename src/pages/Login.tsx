@@ -21,8 +21,8 @@ export default function Login() {
   const [why] = useState(() => { try { return sessionStorage.getItem("signin-why"); } catch { return null; } });
   useEffect(() => { try { sessionStorage.removeItem("signin-why"); } catch { /* private mode */ } }, []);
   const WHY: Record<string, { t: string; d: string }> = {
-    expired: { t: "Please sign in again", d: "Your session ended, for example because this account signed out or was signed in again from another device." },
-    "no-profile": { t: "This login isn't set up yet", d: "The account exists but isn't linked to a firm. Contact your HR administrator, or SN Mastermind support at www.snmastermind.co.in." },
+    expired: { t: "You were signed out", d: "This login was opened on another device, or the session ended. An admin login works on one device at a time. If this wasn't you, contact your super admin." },
+    "no-profile": { t: "This login isn't set up yet", d: "The account exists but isn't linked to a firm. Contact your super admin (SN Mastermind support, www.snmastermind.co.in)." },
     suspended: { t: "Workspace paused", d: "Your firm's workspace is currently paused. Contact SN Mastermind support at www.snmastermind.co.in to restore access." },
   };
 
@@ -54,6 +54,7 @@ export default function Login() {
     } else {
       const { error } = await supabase.auth.signInWithPassword({ email: loginEmail(email), password });
       if (error) setError(error.message === "Invalid login credentials" ? "Login ID / email or password is incorrect." : error.message);
+      else await supabase.rpc("claim_single_session").then(() => undefined, () => undefined); // admin: one device at a time
     }
     setBusy(false);
   }

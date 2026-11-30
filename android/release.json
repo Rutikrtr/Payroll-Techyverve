@@ -1,4 +1,4 @@
 {
-  "notes": "Admin access rights: the main admin can choose what other admins can use.",
+  "notes": "Admin can approve leave before the branch manager; one device per admin login.",
   "minVersionCode": 0
 }

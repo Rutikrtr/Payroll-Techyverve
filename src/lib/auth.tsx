@@ -83,6 +83,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // until it expires, so ask the server on open, on focus (at most once a minute) and every 5 minutes; if the session is
   // gone, drop it locally. Offline/network errors are ignored so a bad signal never logs anyone out.
   const userId = session?.user.id;
+  const isAdmin = profile?.role === "hr";
   useEffect(() => {
     if (!userId) return;
     let last = 0;
@@ -96,11 +97,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     };
     verify();
-    const i = setInterval(verify, 300_000);
+    const i = setInterval(verify, isAdmin ? 60_000 : 300_000); // admins: one device at a time, so notice quickly
     document.addEventListener("visibilitychange", verify);
     window.addEventListener("focus", verify);
     return () => { clearInterval(i); document.removeEventListener("visibilitychange", verify); window.removeEventListener("focus", verify); };
-  }, [userId]);
+  }, [userId, isAdmin]);
 
   const value: AuthState = {
     session, profile, firm, loading,

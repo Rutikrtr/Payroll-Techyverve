@@ -14,7 +14,7 @@ type Doc = { kind: "leave"; r: LeaveReq; e: Emp } | { kind: "claim"; r: Claim; e
 
 const days = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000) + 1;
 const when = (t?: string | null) => (t ? new Date(t).toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—");
-const label = (s?: string | null) => ({ approved: "Approved", rejected: "Rejected", pending: "Pending", cancelled: "Cancelled", paid: "Approved · paid" } as Record<string, string>)[s ?? ""] ?? "—";
+const label = (s?: string | null) => ({ approved: "Approved", rejected: "Rejected", pending: "Pending", cancelled: "Cancelled", paid: "Approved · paid", skipped: "Skipped (admin decided)" } as Record<string, string>)[s ?? ""] ?? "—";
 
 /** A4 leave application or expense claim, on the firm's letterhead, ready to print or save as PDF. */
 export default function RequestPrint() {
