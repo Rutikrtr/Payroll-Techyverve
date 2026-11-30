@@ -1,7 +1,7 @@
 {
-  "versionCode": 28,
-  "versionName": "2.10.1",
+  "versionCode": 29,
+  "versionName": "2.11.0",
   "url": "https://payroll.techyverve.workers.dev/downloads/techyverve.apk",
-  "notes": "Late rule: some lates allowed, then each late is a half day.",
+  "notes": "Admin access rights: the main admin can choose what other admins can use.",
   "minVersionCode": 0
 }

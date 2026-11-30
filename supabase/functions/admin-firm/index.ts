@@ -15,6 +15,11 @@ const LOGIN_DOMAIN = "payroll.local";
 /** A plain login ID ("bknnsp-admin") becomes the auth email "bknnsp-admin@payroll.local". */
 const toEmail = (id: string) => (id.includes("@") ? id.trim().toLowerCase() : `${id.trim().toLowerCase()}@${LOGIN_DOMAIN}`);
 
+/** Admin access rights (same list as the app). */
+const ACCESS_KEYS = ["attendance", "roster", "requests", "monthly", "payroll", "downloads", "ai", "employees", "branches", "settings"];
+/** null = full access; otherwise only known section keys. */
+const cleanAccess = (v: unknown) => (v === null || v === undefined ? null : Array.isArray(v) ? [...new Set(v.map(String).filter((k) => ACCESS_KEYS.includes(k)))] : null);
+
 /** Banks and credit societies: the pay heads and rules they normally use. */
 const BANK_PRESET = {
   lop_basis: "working",
@@ -53,12 +58,12 @@ Deno.serve(async (req) => {
   /** All admin (HR) logins of a firm with their email; the main one is the firm's hr_email. */
   async function adminsOf(firmId: string) {
     const { data: firm } = await admin.from("firms").select("hr_email").eq("id", firmId).single();
-    const { data: ps } = await admin.from("profiles").select("id, full_name, login_id, created_at").eq("firm_id", firmId).eq("role", "hr").order("created_at");
+    const { data: ps } = await admin.from("profiles").select("id, full_name, login_id, created_at, access").eq("firm_id", firmId).eq("role", "hr").order("created_at");
     const out = [];
     for (const p of ps ?? []) {
       const { data } = await admin.auth.admin.getUserById(p.id);
       const email = data.user?.email ?? "";
-      out.push({ id: p.id, name: p.full_name, login: p.login_id ?? email.replace(`@${LOGIN_DOMAIN}`, ""), email, main: email === firm?.hr_email });
+      out.push({ id: p.id, name: p.full_name, login: p.login_id ?? email.replace(`@${LOGIN_DOMAIN}`, ""), email, main: email === firm?.hr_email, access: p.access ?? null });
     }
     return out;
   }
@@ -120,6 +125,16 @@ Deno.serve(async (req) => {
       if (error) throw new Error(error.message.includes("already") ? `Login "${login}" is already taken` : error.message);
       const { error: pErr } = await admin.from("profiles").insert({ id: u.user.id, role: "hr", firm_id, full_name: name || null, login_id: email.replace(`@${LOGIN_DOMAIN}`, "") });
       if (pErr) { await admin.auth.admin.deleteUser(u.user.id); throw pErr; }
+      return json({ ok: true });
+    }
+
+    if (body.action === "set_access") {
+      const list = await adminsOf(body.firm_id);
+      const target = list.find((a) => a.id === body.user_id);
+      if (!target) return json({ error: "Admin login not found" }, 404);
+      if (target.main) return json({ error: "The main admin always has full access" }, 400);
+      const { error } = await admin.from("profiles").update({ access: cleanAccess(body.access) }).eq("id", target.id);
+      if (error) throw error;
       return json({ ok: true });
     }
 

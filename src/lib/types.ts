@@ -3,6 +3,7 @@ export type Role = "superadmin" | "hr" | "branch" | "employee";
 export interface Profile {
   id: string; role: Role; firm_id: string | null; full_name: string | null;
   branch_id: string | null; employee_id: string | null; login_id: string | null;
+  /** admin access rights: null = full access, else the sections this admin can use */ access?: string[] | null;
 }
 
 export interface Firm {

@@ -6,6 +6,8 @@ import type { Firm } from "../../lib/types";
 import { Badge, Button, Field, Modal, PageHeader, Skeleton, useToast } from "../../components/ui";
 import FirmForm, { type FirmDraft } from "./FirmForm";
 import { FEATURES } from "../../lib/features";
+import { accessSummary } from "../../lib/access";
+import AccessModal from "../../components/AccessModal";
 import { dateLabel, money } from "../../lib/format";
 
 type Stat = { firm_id: string; employees: number; present_today: number; last_payroll: string | null; last_net: number | null };
@@ -133,7 +135,7 @@ export default function FirmDetail() {
   );
 }
 
-type AdminLogin = { id: string; name: string | null; login: string; email: string; main: boolean };
+type AdminLogin = { id: string; name: string | null; login: string; email: string; main: boolean; access: string[] | null };
 
 /** Extra admin logins for clients with "Multiple admins" (only the super admin manages them). */
 function Admins({ firmId }: { firmId: string }) {
@@ -142,6 +144,7 @@ function Admins({ firmId }: { firmId: string }) {
   const [add, setAdd] = useState<{ login: string; name: string; password: string } | null>(null);
   const [pw, setPw] = useState<{ a: AdminLogin; password: string } | null>(null);
   const [del, setDel] = useState<AdminLogin | null>(null);
+  const [acc, setAcc] = useState<AdminLogin | null>(null);
   const [busy, setBusy] = useState(false);
   const load = () => adminFirm<{ admins: AdminLogin[] }>({ action: "list_admins", firm_id: firmId }).then((r) => setList(r.admins)).catch((e) => toast("error", e.message));
   useEffect(() => { load(); }, [firmId]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -153,16 +156,17 @@ function Admins({ firmId }: { firmId: string }) {
   return (
     <section className="card mt-4 p-5">
       <div className="mb-3 flex items-center justify-between gap-3">
-        <div><h2 className="flex items-center gap-2 text-[15px] font-medium"><UserCog className="size-4 text-wine-700" />Admin logins</h2><p className="text-[13px] text-ink-3">Everyone here signs in to the same admin screens.</p></div>
+        <div><h2 className="flex items-center gap-2 text-[15px] font-medium"><UserCog className="size-4 text-wine-700" />Admin logins</h2><p className="text-[13px] text-ink-3">The main admin has full access. Use Access to limit what other admins can use.</p></div>
         <Button size="sm" icon={<Plus className="size-4" />} onClick={() => setAdd({ login: "", name: "", password: "" })}>Add admin</Button>
       </div>
       {!list ? <Skeleton className="h-20" /> : (
         <ul className="divide-y divide-line">
           {list.map((a) => (
             <li key={a.id} className="flex items-center justify-between gap-3 py-2.5">
-              <div className="min-w-0"><div className="font-medium">{a.name || a.login} {a.main && <Badge tone="wine">Main</Badge>}</div><div className="truncate font-mono text-[12px] text-ink-3">{a.login}</div></div>
+              <div className="min-w-0"><div className="font-medium">{a.name || a.login} {a.main && <Badge tone="wine">Main</Badge>}</div><div className="truncate font-mono text-[12px] text-ink-3">{a.login}</div><div className="truncate text-[12px] text-ink-3">{a.main ? "Full access (main admin)" : accessSummary(a.access)}</div></div>
               <div className="flex shrink-0 gap-2">
                 <Button size="sm" variant="secondary" icon={<KeyRound className="size-4" />} onClick={() => setPw({ a, password: "" })}>Password</Button>
+                {!a.main && <Button size="sm" variant="secondary" onClick={() => setAcc(a)}>Access</Button>}
                 {!a.main && <Button size="sm" variant="danger" icon={<Trash2 className="size-4" />} onClick={() => setDel(a)}>Remove</Button>}
               </div>
             </li>
@@ -183,6 +187,8 @@ function Admins({ firmId }: { firmId: string }) {
           <Field label="New password" hint="8+ characters"><input className="input" required minLength={8} value={pw.password} onChange={(e) => setPw({ ...pw, password: e.target.value })} autoComplete="new-password" /></Field>
         </form>}
       </Modal>
+      <AccessModal open={!!acc} who={acc ? acc.name || acc.login : ""} value={acc?.access ?? null} busy={busy} onClose={() => setAcc(null)}
+        onSave={(access) => run({ action: "set_access", firm_id: firmId, user_id: acc!.id, access }, "Access saved", () => setAcc(null))} />
       <Modal open={!!del} onClose={() => setDel(null)} title="Remove admin login?" description={del ? `${del.login} will no longer be able to sign in.` : ""}
         footer={<><Button variant="secondary" onClick={() => setDel(null)}>Cancel</Button><Button className="!bg-bad !text-white" loading={busy} onClick={() => run({ action: "remove_admin", firm_id: firmId, user_id: del!.id }, "Admin login removed", () => setDel(null))}>Remove</Button></>}>{null}</Modal>
     </section>

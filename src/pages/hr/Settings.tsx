@@ -8,6 +8,9 @@ import { useAuth } from "../../lib/auth";
 import type { CustomComponent, FirmSettings, Holiday, LeaveType, PtSlab, Shift, SlipTemplate } from "../../lib/types";
 import { Button, cx, Empty, Field, IconButton, PageHeader, Skeleton, Switch, Tabs, useToast } from "../../components/ui";
 import { useSettings, invalidate } from "../../lib/hooks";
+import { accessSummary, canAccess } from "../../lib/access";
+import AccessModal from "../../components/AccessModal";
+import { firmUsers } from "../../lib/supabase";
 import { Loans, PayHeads } from "./PayHeadsLoans";
 import Payslip, { SAMPLE_SLIP } from "../../components/Payslip";
 import LogoUpload from "../../components/LogoUpload";
@@ -29,9 +32,10 @@ function Card({ title, description, children }: { title: string; description?: s
 
 export default function Settings() {
   const [params, setParams] = useSearchParams();
-  const tab = (params.get("tab") as Tab) || "attendance";
   const { settings, setSettings } = useSettings();
   const { firm: myFirm, profile, session, signOut } = useAuth();
+  const mayEdit = canAccess(profile, "settings"); // a limited admin without Settings sees only the Account tab
+  const tab = mayEdit ? (params.get("tab") as Tab) || "attendance" : "account";
   const [saved, setSaved] = useState<FirmSettings | null>(null);
   const [busy, setBusy] = useState(false);
   const toast = useToast();
@@ -49,9 +53,10 @@ export default function Settings() {
   async function save() {
     setBusy(true);
     const { firm_id, ...rest } = s;
-    const { error } = await supabase.from("firm_settings").update({ ...rest, updated_at: new Date().toISOString() }).eq("firm_id", firm_id);
+    const { data, error } = await supabase.from("firm_settings").update({ ...rest, updated_at: new Date().toISOString() }).eq("firm_id", firm_id).select("firm_id");
     setBusy(false);
     if (error) return toast("error", error.message);
+    if (!data?.length) return toast("error", "Not saved: your admin login doesn't have access to Settings.");
     invalidate("settings"); setSaved(s); toast("ok", "Settings saved. New rules apply to the next payroll you generate.");
   }
 
@@ -61,7 +66,7 @@ export default function Settings() {
     <>
       <PageHeader title="Settings" subtitle="Attendance rules, deductions and payslip format for your firm."
         actions={tab !== "holidays" && tab !== "loans" && tab !== "account" && <Button icon={<Save className="size-4" />} loading={busy} disabled={!dirty} onClick={save}>{dirty ? "Save changes" : "Saved"}</Button>} />
-      <Tabs value={tab} onChange={(t) => setParams({ tab: t })} items={[
+      <Tabs value={tab} onChange={(t) => setParams({ tab: t })} items={!mayEdit ? [{ value: "account", label: "Account" }] : [
         { value: "attendance", label: "Attendance rules" }, { value: "deductions", label: "Salary & deductions" },
         { value: "components", label: "Pay heads" }, { value: "loans", label: "Loans & advances" }, { value: "payslip", label: "Logo & payslip" }, { value: "holidays", label: "Holidays" },
         { value: "account", label: "Account" },
@@ -79,8 +84,10 @@ export default function Settings() {
               </div>
               <Button variant="secondary" icon={<LogOut className="size-4" />} onClick={signOut}>Sign out</Button>
             </div>
+            {profile?.access && <p className="mt-3 text-[13px] text-ink-3">Your access: Dashboard{profile.access.length ? ", " + accessSummary(profile.access) : ""}.</p>}
           </Card>
         )}
+        {tab === "account" && myFirm?.multi_admin && <AdminAccess />}
         {tab === "attendance" && (<>
           <Card title="Working week" description="Weekly offs are paid and never counted as absence.">
             <div className="flex flex-wrap gap-2" role="group" aria-label="Weekly off days">
@@ -476,5 +483,36 @@ function LeaveSettings({ s, up }: { s: FirmSettings; up: (p: Partial<FirmSetting
       </div>
       <p className="text-[12px] text-ink-3">Employees see only the leave types for their staff type (set in Employees → Work type; temporary staff count as probation). They pick a type when they apply and see what's left; leave beyond the quota is refused, so they choose another type such as Leave without pay. Pending and approved leave count; cancelled or rejected leave gives the days back. Unused days don't carry forward.</p>
     </div>
+  );
+}
+
+/** Main admin only: the firm's other admin logins and what each can use. Hidden for other admins. */
+function AdminAccess() {
+  const toast = useToast();
+  const [list, setList] = useState<{ id: string; name: string | null; login: string; main: boolean; access: string[] | null }[] | null>(null);
+  const [edit, setEdit] = useState<(typeof list & object)[number] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const load = () => firmUsers<{ admins: NonNullable<typeof list> }>({ action: "list_admins" }).then((r) => setList(r.admins)).catch(() => setList([]));
+  useEffect(() => { load(); }, []);
+  const others = (list ?? []).filter((a) => !a.main);
+  if (!list || !others.length) return null;
+  return (
+    <Card title="Admin logins" description="Choose what each admin can use. Only the main admin can change this.">
+      <ul className="divide-y divide-line">
+        {others.map((a) => (
+          <li key={a.id} className="flex items-center justify-between gap-3 py-2.5">
+            <div className="min-w-0"><div className="font-medium">{a.name || a.login}</div><div className="truncate text-[12px] text-ink-3">{a.login} · {accessSummary(a.access)}</div></div>
+            <Button size="sm" variant="secondary" onClick={() => setEdit(a)}>Access</Button>
+          </li>
+        ))}
+      </ul>
+      <AccessModal open={!!edit} who={edit ? edit.name || edit.login : ""} value={edit?.access ?? null} busy={busy} onClose={() => setEdit(null)}
+        onSave={async (access) => {
+          setBusy(true);
+          try { await firmUsers({ action: "set_admin_access", user_id: edit!.id, access }); toast("ok", "Access saved. It applies the next time they open the app."); setEdit(null); load(); }
+          catch (e) { toast("error", (e as Error).message); }
+          setBusy(false);
+        }} />
+    </Card>
   );
 }

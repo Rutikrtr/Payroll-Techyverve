@@ -7,6 +7,7 @@ import { useLive } from "../lib/live";
 import { cx, IconButton, Skeleton } from "./ui";
 import { initials } from "../lib/format";
 import { hasFeature, type FeatureKey } from "../lib/features";
+import { accessKeyFor, canAccess } from "../lib/access";
 
 type Item = { to: string; label: string; icon: ReactNode; end?: boolean; multiOnly?: boolean; features?: FeatureKey[]; group?: "master" };
 
@@ -59,6 +60,17 @@ function PageSkeleton() {
 const COLLAPSE_KEY = "sidebar-collapsed";
 const readCollapsed = () => { try { return localStorage.getItem(COLLAPSE_KEY) === "1"; } catch { return false; } };
 
+/** A limited admin opened a section they don't have. */
+function NoSection() {
+  return (
+    <div className="mx-auto mt-16 max-w-sm text-center">
+      <div className="text-[17px] font-medium">No access to this section</div>
+      <p className="mt-2 text-[14px] text-ink-3">Your admin login can't use this page. Ask the main admin to give you access.</p>
+      <NavLink to="/app" className="mt-5 inline-flex rounded-xl border border-line px-4 py-2 text-[14px] font-medium hover:bg-ink/[.04]">Go to dashboard</NavLink>
+    </div>
+  );
+}
+
 export default function Layout() {
   const { profile, firm, session, signOut } = useAuth();
   const brand = firm?.branding ?? "snmastermind"; // company credit chosen by the super admin for this firm
@@ -67,6 +79,7 @@ export default function Layout() {
   const [collapsed, setCollapsed] = useState(readCollapsed); // desktop: icons only
   const nav = profile?.role === "superadmin" ? adminNav : hrNav
     .filter((n) => !n.features || n.features.some((k) => hasFeature(firm, k)))
+    .filter((n) => n.to === "/app/settings" || canAccess(profile, accessKeyFor(n.to) ?? "")) // limited admin: only their sections (Settings keeps the Account tab)
     .map((n) => (n.multiOnly && !firm?.multi_branch ? { ...n, label: "Office & QR" } : n.to === "/app/requests" ? { ...n, label: hasFeature(firm, "leave") && hasFeature(firm, "reimbursements") ? "Leave & claims" : hasFeature(firm, "leave") ? "Leave requests" : "Expense claims" } : n));
 
   useEffect(() => { try { localStorage.setItem(COLLAPSE_KEY, collapsed ? "1" : "0"); } catch { /* private mode */ } }, [collapsed]);
@@ -203,7 +216,7 @@ export default function Layout() {
           <Logo />
         </header>
         <main id="main" className="mx-auto max-w-[1400px] px-4 py-6 sm:px-6 lg:px-10 lg:py-9">
-          <Suspense fallback={<PageSkeleton />}><div key={loc.pathname} className="page-in"><Outlet /></div></Suspense>
+          <Suspense fallback={<PageSkeleton />}><div key={loc.pathname} className="page-in">{(() => { const k = accessKeyFor(loc.pathname); return k && k !== "settings" && !canAccess(profile, k) ? <NoSection /> : <Outlet />; })()}</div></Suspense>
         </main>
       </div>
     </div>

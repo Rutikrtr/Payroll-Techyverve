@@ -25,6 +25,10 @@ async function sha256(text: string) {
 const randomCode = () => String(crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000).padStart(6, "0");
 const randomSecret = () => Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, "0")).join("");
 
+const ACCESS_KEYS = ["attendance", "roster", "requests", "monthly", "payroll", "downloads", "ai", "employees", "branches", "settings"];
+/** null = full access; otherwise only known section keys. */
+const cleanAccess = (v: unknown) => (v === null || v === undefined ? null : Array.isArray(v) ? [...new Set(v.map(String).filter((k) => ACCESS_KEYS.includes(k)))] : null);
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
@@ -32,10 +36,29 @@ Deno.serve(async (req) => {
   const token = (req.headers.get("Authorization") ?? "").replace("Bearer ", "");
   const { data: { user } } = await admin.auth.getUser(token);
   if (!user) return json({ error: "Unauthorized" }, 401);
-  const { data: me } = await admin.from("profiles").select("role, firm_id").eq("id", user.id).single();
+  const { data: me } = await admin.from("profiles").select("role, firm_id, access").eq("id", user.id).single();
   if (me?.role !== "hr") return json({ error: "Only the firm admin can manage logins" }, 403);
-  const { data: firm } = await admin.from("firms").select("id, code, status, multi_branch").eq("id", me.firm_id).single();
+  const { data: firm } = await admin.from("firms").select("id, code, status, multi_branch, hr_email").eq("id", me.firm_id).single();
   if (!firm || firm.status !== "active") return json({ error: "Workspace is suspended" }, 403);
+  const body0 = await req.clone().json().catch(() => ({}));
+  // Limited admin: branch logins need "branches", employee logins need "employees".
+  const need: Record<string, string> = { create_branch: "branches", create_branch_login: "branches", delete_branch: "branches", reset_password: "branches",
+    create_employee_login: "employees", generate_code: "employees", logout_device: "employees", revoke_employee_login: "employees" };
+  const key = need[body0.action as string];
+  if (key && Array.isArray(me.access) && !me.access.includes(key)) return json({ error: "Your admin login doesn't have access to this. Ask the main admin." }, 403);
+  const isMain = user.email === firm.hr_email;
+  if (body0.action === "list_admins" || body0.action === "set_admin_access") {
+    if (!isMain) return json({ error: "Only the main admin can manage admin access" }, 403);
+    const { data: ps } = await admin.from("profiles").select("id, full_name, login_id, access, created_at").eq("firm_id", firm.id).eq("role", "hr").order("created_at");
+    if (body0.action === "list_admins")
+      return json({ admins: (ps ?? []).map((p) => ({ id: p.id, name: p.full_name, login: p.login_id ?? "", main: p.id === user.id, access: p.access ?? null })) });
+    const target = (ps ?? []).find((p) => p.id === body0.user_id);
+    if (!target) return json({ error: "Admin login not found" }, 404);
+    if (target.id === user.id) return json({ error: "The main admin always has full access" }, 400);
+    const { error } = await admin.from("profiles").update({ access: cleanAccess(body0.access) }).eq("id", target.id);
+    if (error) return json({ error: error.message }, 400);
+    return json({ ok: true });
+  }
   // Single-branch firms have one office (created automatically) and the same secure employee logins.
 
   async function createLogin(loginId: string, password: string, profile: Record<string, unknown>) {
