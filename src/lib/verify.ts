@@ -10,9 +10,11 @@ const addMin = (t: string, m: number) => { const [h, mi] = t.split(":").map(Numb
 export function verifyWindow(s: FirmSettings | null | undefined, firm: { features?: Features | null; shift_wise?: boolean } | null | undefined, e?: Pick<Employee, "shift_id"> | null) {
   if (!s || !hasFeature(firm, "mid_verify")) return null;
   const shift = firm?.shift_wise && e?.shift_id ? (s.shifts ?? []).find((x) => x.id === e.shift_id) : null;
-  const start = (shift?.verify || s.mid_check_time || "").slice(0, 5);
+  // A shift-wise employee follows only their own shift (empty time = no verification for that shift).
+  const start = (shift ? shift.verify || "" : s.mid_check_time || "").slice(0, 5);
   if (!start) return null;
-  return { start, end: addMin(start, Number(s.mid_check_window) || 30), since: s.mid_check_since ?? null };
+  const win = Number(shift ? shift.window : s.mid_check_window) || 30;
+  return { start, end: addMin(start, win), since: s.mid_check_since ?? null };
 }
 
 /**

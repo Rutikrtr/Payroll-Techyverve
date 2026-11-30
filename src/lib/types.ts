@@ -116,7 +116,7 @@ export interface Payslip {
 
 export type PtSlab = { gender: "M" | "F" | "all"; from: number; to: number | null; amount: number; /** February amount when it differs (Maharashtra: 300) */ feb?: number | null };
 
-export type Shift = { id: string; name: string; start: string; end: string; grace: number; /** mid-shift verification time, "15:00" */ verify?: string | null };
+export type Shift = { id: string; name: string; start: string; end: string; grace: number; /** mid-shift verification time, "15:00" (empty = none for this shift) */ verify?: string | null; /** minutes the verification stays open */ window?: number | null };
 
 export type LeaveRule = { mode: "monthly" | "yearly"; days: number };
 /** Paid leave per employee type. year_start: 1 = January, 4 = April (yearly quotas reset then). */

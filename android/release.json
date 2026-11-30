@@ -1,4 +1,4 @@
 {
-  "notes": "Mid-shift verification shows what missing it means.",
+  "notes": "Each shift can have its own mid-shift verification time.",
   "minVersionCode": 0
 }
