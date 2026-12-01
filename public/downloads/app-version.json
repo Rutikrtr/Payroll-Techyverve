@@ -1,7 +1,7 @@
 {
-  "versionCode": 32,
-  "versionName": "2.11.3",
+  "versionCode": 33,
+  "versionName": "2.11.4",
   "url": "https://payroll.techyverve.workers.dev/downloads/techyverve.apk",
-  "notes": "Sign-out password for admin and branch screens.",
+  "notes": "Attendance: only the table scrolls.",
   "minVersionCode": 0
 }

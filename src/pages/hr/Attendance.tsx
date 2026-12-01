@@ -1,5 +1,6 @@
 import { hasFeature } from "../../lib/features";
 import { missedLabel, verifyState, verifyWindow } from "../../lib/verify";
+import FitScroll from "../../components/FitScroll";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { CalendarCheck, CheckCheck, ChevronLeft, ChevronRight, MapPin, Search, Users } from "lucide-react";
@@ -173,10 +174,10 @@ function Daily() {
             <Button size="sm" variant="secondary" onClick={() => markAll("absent")}>Mark unmarked absent</Button>
           </div>
         </div>
-        <div className="table-scroll overflow-auto">
+        <FitScroll>
           <table className="w-full min-w-[960px]">
             <thead><tr>
-              <th className="th min-w-[220px]">Employee</th><th className="th">Status</th><th className="th">Check-in</th><th className="th">Check-out</th>
+              <th className="th sticky left-0 z-10 min-w-[220px]">Employee</th><th className="th">Status</th><th className="th">Check-in</th><th className="th">Check-out</th>
               {verifyOn && <th className="th">Verified</th>}
               {settings.ot_enabled && <th className="th">OT hrs</th>}<th className="th">Scan location</th><th className="th">Note</th><th className="th w-16" />
             </tr></thead>
@@ -185,7 +186,7 @@ function Daily() {
                 const a = rows.get(e.id);
                 return (
                   <tr key={`${e.id}-${date}`} className={cx(!a && "bg-amber-50/30")}>
-                    <td className="td">
+                    <td className="td sticky left-0 z-[1] bg-[rgb(var(--surface))]">
                       <div className="flex items-center gap-3">
                         <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-wine-50 text-[12px] font-semibold text-wine-700">{initials(e.full_name)}</div>
                         <div className="min-w-0"><div className="truncate font-medium" title={e.full_name}>{e.full_name}</div><div className="whitespace-nowrap text-[12px] text-ink-3">{e.emp_code} · {e.department || "—"}</div>
@@ -252,7 +253,7 @@ function Daily() {
               })}
             </tbody>
           </table>
-        </div>
+        </FitScroll>
       </div>
       <p className="text-[12px] text-ink-3">Legend: {MARKABLE.map((s) => `${STATUS[s].short} = ${STATUS[s].label}`).join(" · ")}. Changes save automatically.</p>
     </div>
@@ -313,7 +314,7 @@ function Monthly() {
         </div>
         <p className="text-[12px] text-ink-3">Click a cell to cycle P → A → HD → PL → UL → clear</p>
       </div>
-      <div className="table-scroll overflow-auto">
+      <FitScroll>
         <table className="text-[12px]">
           <thead><tr>
             <th className="th sticky left-0 z-10 min-w-[200px]">Employee</th>
@@ -331,7 +332,7 @@ function Monthly() {
               let p = 0, a = 0, hd = 0, l = 0;
               return (
                 <tr key={e.id}>
-                  <td className="td sticky left-0 z-10 bg-white !py-2"><div className="font-medium text-[13px]">{e.full_name}</div><div className="text-ink-3">{e.emp_code}</div></td>
+                  <td className="td sticky left-0 z-[1] bg-[rgb(var(--surface))] !py-2"><div className="font-medium text-[13px]">{e.full_name}</div><div className="text-ink-3">{e.emp_code}</div></td>
                   {dates.map((d) => {
                     const r = map.get(`${e.id}|${d}`);
                     const k = kindFor(d, settings, hset, rosterEntry(rosters, e.id, d)); // weekly roster: this person's own offs
@@ -354,7 +355,7 @@ function Monthly() {
             })}
           </tbody>
         </table>
-      </div>
+      </FitScroll>
     </div>
   );
 }
