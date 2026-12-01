@@ -1,5 +1,6 @@
 import { invalidate } from "../../lib/hooks";
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { sortBranches } from "../../lib/branchSort";
 import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, ArrowRightLeft, Building, Copy, FileText, KeyRound, Lock, LogOut, MessageCircle, Smartphone, UserX } from "lucide-react";
 import { firmUsers, supabase } from "../../lib/supabase";
@@ -44,7 +45,7 @@ export default function EmployeeProfile() {
   const load = useCallback(async () => {
     const [{ data: e }, { data: b }, { data: t }, { data: s }, { data: a }] = await Promise.all([
       supabase.from("employees").select("*").eq("id", id!).single(),
-      supabase.from("branches").select("id, name").order("name"),
+      supabase.from("branches").select("id, name, code"),
       supabase.from("branch_transfers").select("*").eq("employee_id", id!).order("effective_date", { ascending: false }).order("created_at", { ascending: false }),
       supabase.from("payslips").select("id, run_id, month, gross, total_deductions, net_pay, payroll_runs(status)").eq("employee_id", id!).order("month", { ascending: false }),
       supabase.from("attendance").select("status, is_late").eq("employee_id", id!).gte("date", firstOfMonth()).lte("date", today()),
@@ -59,7 +60,7 @@ export default function EmployeeProfile() {
       .filter((c) => c.kind === "earning" && (c.calc === "per_employee" || c.calc === "fixed"))
       .map((c): [string, number] => [c.name, c.calc === "fixed" ? Number(c.value) : amt.get(c.id) ?? 0])
       .filter(([, v]) => v > 0));
-    setEmp(e); setBranches(b ?? []); setTransfers(t ?? []); setSlips((s as unknown as SlipRow[]) ?? []);
+    setEmp(e); setBranches(sortBranches(b)); setTransfers(t ?? []); setSlips((s as unknown as SlipRow[]) ?? []);
     const rows = a ?? [];
     setMonth({
       present: rows.filter((r) => r.status === "present").length + rows.filter((r) => r.status === "half_day").length * 0.5,

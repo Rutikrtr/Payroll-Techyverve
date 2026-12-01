@@ -1,5 +1,6 @@
 import { hasFeature } from "../../lib/features";
 import { missedLabel, verifyState, verifyWindow } from "../../lib/verify";
+import { sortBranches } from "../../lib/branchSort";
 import FitScroll from "../../components/FitScroll";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
@@ -47,7 +48,7 @@ function Daily() {
   const [branch, setBranch] = useState("all");
 
   useEffect(() => {
-    if (firm?.multi_branch) supabase.from("branches").select("id, name").order("name").then(({ data }) => setBranches(data ?? []));
+    if (firm?.multi_branch) supabase.from("branches").select("id, name, code").then(({ data }) => setBranches(sortBranches(data)));
   }, [firm?.multi_branch]);
 
   useEffect(() => {

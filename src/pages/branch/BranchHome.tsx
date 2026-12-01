@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Building2, ChevronLeft, ChevronRight, Clock, LogOut, Mail, MapPin, Maximize2, Monitor, Phone, RefreshCw, X } from "lucide-react";
+import BranchHolidays from "../../components/BranchHolidays";
 import { supabase } from "../../lib/supabase";
 import PortalLayout from "../../components/PortalLayout";
 import QrCode, { scanUrl } from "../../components/QrCode";
@@ -49,6 +50,7 @@ function DesktopOnly() {
   return (
     <div className="flex min-h-screen flex-col items-center justify-center p-6">
       <div className="w-full max-w-lg"><BranchLeave /></div>
+      <div className="mt-4 w-full max-w-lg"><BranchHolidays /></div>
       <div className="card mt-4 max-w-sm p-8 text-center">
         <div className="mx-auto mb-4 flex size-14 items-center justify-center rounded-2xl bg-wine-50 text-wine-700"><Monitor className="size-7" /></div>
         <h1 className="text-[20px] font-medium">Open on a computer</h1>
@@ -144,6 +146,7 @@ function BranchDashboard() {
               {f.email && <li className="flex gap-2"><Mail className="mt-0.5 size-4 shrink-0 text-ink-4" />{f.email}</li>}
             </ul>
           </section>
+          <BranchHolidays />
         </div>
 
         <section className="card flex min-w-0 flex-col">

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { CalendarDays, ChevronLeft, ChevronRight, ChevronRight as Arrow, Info } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, ChevronRight as Arrow, Download, Info } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import { useSettings } from "../../lib/hooks";
 import type { Holiday } from "../../lib/types";
@@ -94,6 +94,7 @@ export default function Holidays() {
         </div>
         <IconButton label="Next year" onClick={() => setYear(year + 1)}><ChevronRight className="size-4" /></IconButton>
       </div>
+      {list && list.length > 0 && <button type="button" onClick={() => window.open(`/print/holidays/${year}?print=1`, "_blank")} className="card flex w-full items-center justify-center gap-2 p-3 text-[14px] font-medium text-wine-700"><Download className="size-4" />Download holiday list {year} (PDF)</button>}
 
       {weeklyOff && (
         <div className="flex items-start gap-2 rounded-xl bg-indigo-50 px-4 py-3 text-[13px] text-indigo-900 ring-1 ring-indigo-100">
