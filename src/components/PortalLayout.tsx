@@ -82,8 +82,8 @@ export default function PortalLayout({ subtitle, children }: { subtitle: string;
             <div className="truncate text-[12px] text-ink-3">{subtitle}</div>
           </div>
           <div className="ml-auto flex items-center gap-2">
-            <span className="hidden font-mono text-[12px] text-ink-3 sm:inline">{profile?.login_id}</span>
-            <IconButton label="Sign out" onClick={signOut}><LogOut className="size-4" /></IconButton>
+            {/* No sign-out button on the branch screen: tapping the login ID opens sign-out (asks the password if set). */}
+            <button type="button" onClick={signOut} title="Sign out" className="rounded px-1 font-mono text-[12px] text-ink-3 hover:text-ink">{profile?.login_id}</button>
           </div>
         </div>
       </header>

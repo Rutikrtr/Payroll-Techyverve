@@ -87,6 +87,7 @@ export default function Settings() {
             {profile?.access && <p className="mt-3 text-[13px] text-ink-3">Your access: Dashboard{profile.access.length ? ", " + accessSummary(profile.access) : ""}.</p>}
           </Card>
         )}
+        {tab === "account" && mayEdit && <SignOutPassword />}
         {tab === "account" && myFirm?.multi_admin && <AdminAccess />}
         {tab === "attendance" && (<>
           <Card title="Working week" description="Weekly offs are paid and never counted as absence.">
@@ -513,6 +514,35 @@ function AdminAccess() {
           catch (e) { toast("error", (e as Error).message); }
           setBusy(false);
         }} />
+    </Card>
+  );
+}
+
+/** Firm-wide sign-out password for admin and branch screens (stored as a hash; never shown). */
+function SignOutPassword() {
+  const toast = useToast();
+  const [on, setOn] = useState<boolean | null>(null);
+  const [pin, setPin] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { supabase.rpc("signout_pin_set").then(({ data }) => setOn(!!data)); }, []);
+  async function save(v: string) {
+    setBusy(true);
+    const { error } = await supabase.rpc("set_signout_pin", { p_pin: v });
+    setBusy(false);
+    if (error) return toast("error", error.message);
+    setOn(!!v.trim()); setPin(""); toast("ok", v.trim() ? "Sign-out password saved" : "Sign-out password removed");
+  }
+  return (
+    <Card title="Sign-out password" description="One password for all admin and branch screens. Signing out asks for it, so branch staff can't sign the branch screen out.">
+      {on === null ? <Skeleton className="h-10" /> : (
+        <form className="flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); save(pin); }}>
+          <Field label={on ? "New password" : "Password"} hint={on ? "A password is set. Enter a new one to change it." : "Not set: anyone can sign out. 4+ characters."} className="min-w-[220px] flex-1">
+            <input className="input" type="password" autoComplete="new-password" minLength={4} required value={pin} onChange={(e) => setPin(e.target.value)} />
+          </Field>
+          <Button type="submit" loading={busy}>{on ? "Change" : "Set password"}</Button>
+          {on && <Button type="button" variant="secondary" disabled={busy} onClick={() => save("")}>Remove</Button>}
+        </form>
+      )}
     </Card>
   );
 }

@@ -4,6 +4,7 @@ import type { Session } from "@supabase/supabase-js";
 import { linkThisDevice, restoreDeviceLogin, supabase } from "./supabase";
 import type { Firm, Profile, Role } from "./types";
 import { clearCache } from "./hooks";
+import SignOutPin from "../components/SignOutPin";
 
 /**
  * The firm record without its logo (the logo is ~26 KB as text and rarely changes). The logo is kept on this
@@ -44,6 +45,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [firm, setFirm] = useState<Firm | null>(null);
   const [loading, setLoading] = useState(true);
+  const [askPin, setAskPin] = useState(false); // sign-out password dialog
 
   async function load(s: Session | null) {
     setSession(s);
@@ -109,9 +111,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!profile?.firm_id) return;
       setFirm(await loadFirm(profile.firm_id));
     },
-    signOut: async () => { await supabase.auth.signOut(); },
+    // Admin and branch screens: if the firm has a sign-out password, ask for it first.
+    signOut: async () => {
+      if (profile?.role === "hr" || profile?.role === "branch") {
+        const { data } = await supabase.rpc("signout_pin_set");
+        if (data) { setAskPin(true); return; }
+      }
+      await supabase.auth.signOut();
+    },
   };
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={value}>{children}{askPin && <SignOutPin onClose={() => setAskPin(false)} />}</Ctx.Provider>;
 }
 
 export const useAuth = () => useContext(Ctx);

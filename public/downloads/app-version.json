@@ -1,7 +1,7 @@
 {
-  "versionCode": 31,
-  "versionName": "2.11.2",
+  "versionCode": 32,
+  "versionName": "2.11.3",
   "url": "https://payroll.techyverve.workers.dev/downloads/techyverve.apk",
-  "notes": "Admin can tick mid-shift verification on the attendance sheet.",
+  "notes": "Sign-out password for admin and branch screens.",
   "minVersionCode": 0
 }
