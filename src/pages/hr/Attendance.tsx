@@ -8,7 +8,7 @@ import { supabase } from "../../lib/supabase";
 import { useLive } from "../../lib/live";
 import { useAuth } from "../../lib/auth";
 import type { Attendance as Att, AttStatus, Holiday } from "../../lib/types";
-import { Badge, Button, cx, Empty, IconButton, PageHeader, Skeleton, Tabs, useToast } from "../../components/ui";
+import { Badge, Button, cx, Empty, IconButton, Modal, PageHeader, Skeleton, Tabs, useToast } from "../../components/ui";
 import { useEmployees, useSettings, STATUS } from "../../lib/hooks";
 import { dayKind } from "../../lib/payroll";
 import { kindFor, rosterEntry, shiftFor, useRosters } from "../../lib/roster";
@@ -40,6 +40,9 @@ function Daily() {
   const [q, setQ] = useState("");
   const [saving, setSaving] = useState<string | null>(null);
   const [bulk, setBulk] = useState(false);
+  const [menu, setMenu] = useState(false); // "Mark all" options
+  const [ask, setAsk] = useState<null | "present" | "absent" | "clear">(null); // confirm dialog
+  const [undo, setUndo] = useState<Att[] | null>(null); // rows removed by "Unmark all", for Undo
   const [branches, setBranches] = useState<{ id: string; name: string }[]>([]);
   const [branch, setBranch] = useState("all");
 
@@ -96,6 +99,33 @@ function Daily() {
     const { error } = await supabase.from("attendance").delete().eq("employee_id", employee_id).eq("date", date);
     if (error) return toast("error", error.message);
     const m = new Map(rows); m.delete(employee_id); setRows(m);
+  }
+
+  /** Rows "Unmark all" may remove: only what the admin marked. Employee scans, verifications and approved leave stay. */
+  const ownData = (a: Att) => a.in_lat != null || a.out_lat != null || (!!a.mid_at && !a.mid_by_admin) || a.note === "Leave" || (a.note ?? "").startsWith("Half-day leave");
+  const inScope = (employeeId: string) => { const e = (employees ?? []).find((x) => x.id === employeeId); return !!e && (branch === "all" || e.branch_id === branch); };
+  const clearable = () => [...rows.values()].filter((a) => inScope(a.employee_id) && !ownData(a));
+  const unmarkedCount = () => (employees ?? []).filter((e) => !rows.has(e.id) && (branch === "all" || e.branch_id === branch) && entryOf(e.id) !== "off").length;
+
+  async function unmarkAll() {
+    const del = clearable();
+    if (!del.length) return toast("ok", "Nothing to unmark");
+    setBulk(true);
+    const { error } = await supabase.from("attendance").delete().in("id", del.map((a) => a.id!)).eq("date", date);
+    setBulk(false);
+    if (error) return toast("error", error.message);
+    const m = new Map(rows); del.forEach((a) => m.delete(a.employee_id)); setRows(m);
+    setUndo(del);
+  }
+  async function undoUnmark() {
+    if (!undo) return;
+    setBulk(true);
+    const back = undo.map(({ id: _id, ...a }) => a);
+    const { data, error } = await supabase.from("attendance").upsert(back, { onConflict: "employee_id,date" }).select();
+    setBulk(false);
+    if (error) return toast("error", error.message);
+    const m = new Map(rows); (data ?? []).forEach((a) => m.set(a.employee_id, a)); setRows(m);
+    setUndo(null); toast("ok", `Restored ${back.length} employee${back.length > 1 ? "s" : ""}`);
   }
 
   async function markAll(status: AttStatus) {
@@ -170,8 +200,19 @@ function Daily() {
                 <option value="all">All branches</option>{branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
               </select>
             )}
-            <Button size="sm" variant="secondary" loading={bulk} icon={<CheckCheck className="size-4" />} onClick={() => markAll("present")}>Mark unmarked present</Button>
-            <Button size="sm" variant="secondary" onClick={() => markAll("absent")}>Mark unmarked absent</Button>
+            <div className="relative">
+              <Button size="sm" variant="secondary" loading={bulk} icon={<CheckCheck className="size-4" />} onClick={() => setMenu((v) => !v)} aria-expanded={menu}>Mark all ▾</Button>
+              {menu && <>
+                <div className="fixed inset-0 z-20" onClick={() => setMenu(false)} aria-hidden />
+                <div role="menu" className="absolute right-0 z-30 mt-1 w-64 overflow-hidden rounded-xl bg-[rgb(var(--surface))] py-1 text-[14px] shadow-lg ring-1 ring-line">
+                  {([["present", "Mark unmarked as present", "Fills shift times"], ["absent", "Mark unmarked as absent", ""], ["clear", "Unmark all", "Employee scans and leave are kept"]] as const).map(([k, label, sub]) => (
+                    <button key={k} type="button" role="menuitem" onClick={() => { setMenu(false); setAsk(k); }} className={cx("block w-full px-3 py-2 text-left hover:bg-ink/[.05]", k === "clear" && "text-bad")}>
+                      <div>{label}</div>{sub && <div className="text-[12px] text-ink-3">{sub}</div>}
+                    </button>
+                  ))}
+                </div>
+              </>}
+            </div>
           </div>
         </div>
         <FitScroll>
@@ -255,6 +296,24 @@ function Daily() {
           </table>
         </FitScroll>
       </div>
+      {undo && (
+        <div role="status" className="fixed bottom-5 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 rounded-xl bg-ink px-4 py-2.5 text-[14px] text-canvas shadow-lg">
+          Unmarked {undo.length} employee{undo.length > 1 ? "s" : ""}.
+          <button type="button" className="font-semibold underline" onClick={undoUnmark}>Undo</button>
+          <button type="button" aria-label="Close" className="opacity-60 hover:opacity-100" onClick={() => setUndo(null)}>✕</button>
+        </div>
+      )}
+      <Modal open={!!ask} onClose={() => setAsk(null)}
+        title={ask === "clear" ? "Unmark all?" : ask === "present" ? "Mark unmarked as present?" : "Mark unmarked as absent?"}
+        description={(() => {
+          const where = branch === "all" ? "" : ` in ${branches.find((b) => b.id === branch)?.name ?? "this branch"}`;
+          const d = parseYmd(date).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+          if (ask === "clear") { const n = clearable().length; return `${n} employee${n === 1 ? "" : "s"}${where} on ${d} will become unmarked. Employees' own QR check-ins, verifications and approved leave are kept. You can undo right after.`; }
+          const n = unmarkedCount(); return `${n} unmarked employee${n === 1 ? "" : "s"}${where} on ${d} will be marked ${ask === "present" ? "present with their shift times" : "absent"}. Already marked employees don't change.`;
+        })()}
+        footer={<><Button variant="secondary" onClick={() => setAsk(null)}>Cancel</Button>
+          <Button className={ask === "clear" ? "!bg-bad !text-white" : ""} loading={bulk} onClick={async () => { const k = ask; setAsk(null); if (k === "clear") await unmarkAll(); else if (k) await markAll(k); }}>
+            {ask === "clear" ? "Unmark all" : "Confirm"}</Button></>}>{null}</Modal>
       <p className="text-[12px] text-ink-3">Legend: {MARKABLE.map((s) => `${STATUS[s].short} = ${STATUS[s].label}`).join(" · ")}. Changes save automatically.</p>
     </div>
   );
