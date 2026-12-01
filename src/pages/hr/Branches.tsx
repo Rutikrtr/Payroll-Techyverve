@@ -1,5 +1,6 @@
 import { printAs } from "../../lib/print";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { sortBranches } from "../../lib/branchSort";
 
 import { Building, KeyRound, LocateFixed, MapPin, Pencil, Plus, Printer, QrCode as QrIcon, Trash2, Users } from "lucide-react";
 import { firmUsers, supabase } from "../../lib/supabase";
@@ -40,7 +41,7 @@ export default function Branches() {
       supabase.from("attendance").select("employee_id, check_in, check_out").eq("date", today()),
     ]);
     const empBranch = new Map((e ?? []).map((x) => [x.id, x.branch_id]));
-    setRows((b ?? []).map((br) => {
+    setRows(sortBranches(b).map((br) => {
       const att = (a ?? []).filter((x) => empBranch.get(x.employee_id) === br.id);
       return {
         ...br,

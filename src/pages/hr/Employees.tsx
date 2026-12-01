@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "react-router-dom";
+import { sortBranches } from "../../lib/branchSort";
 import { Pencil, Plus, Search, Users } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import { useAuth } from "../../lib/auth";
@@ -51,10 +52,10 @@ export default function Employees() {
   const loadAccess = useCallback(async () => {
 
     const [{ data: b }, { data: p }] = await Promise.all([
-      supabase.from("branches").select("id, name").order("name"),
+      supabase.from("branches").select("id, name, code"),
       supabase.from("profiles").select("employee_id, login_id").eq("role", "employee"),
     ]);
-    setBranches(b ?? []);
+    setBranches(sortBranches(b));
     setLogins(new Map((p ?? []).map((x) => [x.employee_id as string, x.login_id as string])));
   }, [multi]);
   useEffect(() => { loadAccess(); }, [loadAccess]);

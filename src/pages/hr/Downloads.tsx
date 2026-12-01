@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, Download, Eye, FileSpreadsheet, FileText, FolderOpen, Landmark, Printer, ReceiptIndianRupee, ScrollText, ShieldCheck, Table2 } from "lucide-react";
+import { sortBranches } from "../../lib/branchSort";
 import { supabase } from "../../lib/supabase";
 import { useAuth } from "../../lib/auth";
 import { useSettings } from "../../lib/hooks";
@@ -48,7 +49,7 @@ export default function Downloads() {
         supabase.from("employees").select("id, branch_id"),
       ]);
       const names = new Map((b ?? []).map((x) => [x.id, x.name]));
-      setBranches(firm?.multi_branch ? (b ?? []).sort((x, y) => (Number(x.code) || 999) - (Number(y.code) || 999)) : []);
+      setBranches(firm?.multi_branch ? sortBranches(b) : []);
       setBranchOf(new Map((e ?? []).map((x) => [x.id, x.branch_id ? names.get(x.branch_id) ?? "" : ""])));
     })();
   }, [firm?.multi_branch]);

@@ -2,7 +2,7 @@ import { whoOf } from "../../lib/leave";
 import { hasFeature } from "../../lib/features";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
-import { CalendarDays, LogOut, Plus, Save, Trash2 } from "lucide-react";
+import { CalendarDays, Download, LogOut, Plus, Save, Trash2 } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import { useAuth } from "../../lib/auth";
 import type { CustomComponent, FirmSettings, Holiday, LeaveType, PtSlab, Shift, SlipTemplate } from "../../lib/types";
@@ -298,6 +298,7 @@ function Holidays() {
 
   return (
     <Card title={`Holiday calendar (${year} onward)`} description="Holidays are paid days and are excluded from working-day LOP calculations.">
+      <div className="mb-4 flex justify-end"><Button size="sm" variant="secondary" icon={<Download className="size-4" />} onClick={() => window.open(`/print/holidays/${year}?print=1`, "_blank")}>Download holiday list {year} (PDF)</Button></div>
       <form onSubmit={add} className="grid gap-3 sm:grid-cols-[180px_1fr_auto] sm:items-end">
         <Field label="Date"><input className="input" type="date" required value={date} onChange={(e) => setDate(e.target.value)} /></Field>
         <Field label="Holiday name"><input className="input" required value={name} onChange={(e) => setName(e.target.value)} placeholder="Diwali" /></Field>

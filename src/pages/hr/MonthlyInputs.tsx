@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import { sortBranches } from "../../lib/branchSort";
 import { Banknote, CalendarClock, Car, ChevronLeft, ChevronRight, Copy, Lock, Minus, Plus, Save, Search, Trash2 } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import { useAuth } from "../../lib/auth";
@@ -56,7 +57,7 @@ export default function MonthlyInputs() {
   const heads = useMemo(() => (settings?.custom_components ?? []).filter(onMonthlyPage), [settings]);
   const slabs = settings?.travel_slabs ?? [];
 
-  useEffect(() => { supabase.from("branches").select("id, name").order("name").then(({ data }) => setBranches(data ?? [])); }, []);
+  useEffect(() => { supabase.from("branches").select("id, name, code").then(({ data }) => setBranches(sortBranches(data))); }, []);
 
   useEffect(() => {
     if (!employees || !settings) return;
