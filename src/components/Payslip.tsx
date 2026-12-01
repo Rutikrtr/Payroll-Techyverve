@@ -28,7 +28,7 @@ function infoPairs(s: SlipSnapshot, opts: Opts) {
   const e = s.employee;
   const pairs: [string, string][] = [
     ["Employee name", e.full_name], ["Employee code", e.emp_code],
-    ["Designation", e.designation || "—"], ["Department", e.department || "—"],
+    ["Designation", e.designation ? (e.designation_mr ? `${e.designation} / ${e.designation_mr}` : e.designation) : "—"], ["Department", e.department || "—"],
     ["Date of joining", dateLabel(e.date_of_joining)], ["PAN", e.pan || "—"],
     ["UAN", e.uan || "—"],
   ];
@@ -157,7 +157,7 @@ function Compact({ firm, opts, month, slip }: Props) {
       </div>
       <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-ink-2">
         <span><b>{slip.employee.full_name}</b> ({slip.employee.emp_code})</span>
-        <span>{slip.employee.designation || "—"}</span>
+        <span>{slip.employee.designation ? (slip.employee.designation_mr ? `${slip.employee.designation} / ${slip.employee.designation_mr}` : slip.employee.designation) : "—"}</span>
         {opts.slip_show_bank && slip.employee.bank_account && <span>A/c {slip.employee.bank_account}</span>}
         {opts.slip_show_attendance && <span>Paid days {slip.attendance.paid_days}/{slip.attendance.basis_days} · LOP {slip.attendance.lop_days}</span>}
       </div>

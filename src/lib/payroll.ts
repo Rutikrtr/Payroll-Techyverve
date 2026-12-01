@@ -169,6 +169,7 @@ export function computeSlip(
   return {
     employee: {
       emp_code: e.emp_code, full_name: e.full_name, designation: e.designation, department: e.department,
+      designation_mr: (s.designations ?? []).find((d) => d.name === e.designation)?.name_mr || null,
       date_of_joining: e.date_of_joining, pan: e.pan, uan: e.uan, esi_number: e.esi_number,
       bank_name: e.bank_name, bank_account: e.bank_account, ifsc: e.ifsc,
     },

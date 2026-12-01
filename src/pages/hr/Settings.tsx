@@ -5,7 +5,7 @@ import { useSearchParams } from "react-router-dom";
 import { CalendarDays, Download, LogOut, Plus, Save, Trash2 } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import { useAuth } from "../../lib/auth";
-import type { CustomComponent, FirmSettings, Holiday, LeaveType, PtSlab, Shift, SlipTemplate } from "../../lib/types";
+import type { CustomComponent, Designation, FirmSettings, Holiday, LeaveType, PtSlab, Shift, SlipTemplate } from "../../lib/types";
 import { Button, cx, Empty, Field, IconButton, PageHeader, Skeleton, Switch, Tabs, useToast } from "../../components/ui";
 import { useSettings, invalidate } from "../../lib/hooks";
 import { accessSummary, canAccess } from "../../lib/access";
@@ -17,7 +17,7 @@ import Payslip, { SAMPLE_SLIP } from "../../components/Payslip";
 import LogoUpload from "../../components/LogoUpload";
 import { dateLabel, firstOfMonth, today } from "../../lib/format";
 
-type Tab = "attendance" | "deductions" | "components" | "loans" | "payslip" | "holidays" | "account";
+type Tab = "attendance" | "deductions" | "components" | "designations" | "loans" | "payslip" | "holidays" | "account";
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const ACCENTS = ["#7b1e3a", "#081026", "#4b5bfc", "#12805c", "#b45309", "#5e1630"];
 
@@ -54,6 +54,14 @@ export default function Settings() {
   async function save() {
     setBusy(true);
     const { firm_id, ...rest } = s;
+    // A renamed designation (same code, new name) is changed on every employee who has it.
+    const renames = (s.designations ?? []).map((d) => ({ to: d.name.trim(), from: (saved?.designations ?? []).find((o) => o.code === d.code)?.name?.trim() }))
+      .filter((r) => r.from && r.to && r.from !== r.to);
+    for (const r of renames) {
+      const { error } = await supabase.from("employees").update({ designation: r.to }).eq("firm_id", firm_id).eq("designation", r.from!);
+      if (error) { setBusy(false); return toast("error", `Couldn't rename "${r.from}": ${error.message}`); }
+    }
+    if (renames.length) invalidate("employees");
     const { data, error } = await supabase.from("firm_settings").update({ ...rest, updated_at: new Date().toISOString() }).eq("firm_id", firm_id).select("firm_id");
     setBusy(false);
     if (error) return toast("error", error.message);
@@ -69,7 +77,7 @@ export default function Settings() {
         actions={tab !== "holidays" && tab !== "loans" && tab !== "account" && <Button icon={<Save className="size-4" />} loading={busy} disabled={!dirty} onClick={save}>{dirty ? "Save changes" : "Saved"}</Button>} />
       <Tabs value={tab} onChange={(t) => setParams({ tab: t })} items={!mayEdit ? [{ value: "account", label: "Account" }] : [
         { value: "attendance", label: "Attendance rules" }, { value: "deductions", label: "Salary & deductions" },
-        { value: "components", label: "Pay heads" }, { value: "loans", label: "Loans & advances" }, { value: "payslip", label: "Logo & payslip" }, { value: "holidays", label: "Holidays" },
+        { value: "components", label: "Pay heads" }, { value: "designations", label: "Designations" }, { value: "loans", label: "Loans & advances" }, { value: "payslip", label: "Logo & payslip" }, { value: "holidays", label: "Holidays" },
         { value: "account", label: "Account" },
       ]} />
 
@@ -212,6 +220,7 @@ export default function Settings() {
         </>)}
 
         {tab === "components" && <PayHeads items={s.custom_components} onChange={(c) => up({ custom_components: c })} />}
+        {tab === "designations" && <Designations s={s} up={up} />}
         {tab === "loans" && <Loans />}
 
         {tab === "payslip" && <PayslipSettings s={s} up={up} />}
@@ -546,6 +555,39 @@ function SignOutPassword() {
           {on && <Button type="button" variant="secondary" disabled={busy} onClick={() => save("")}>Remove</Button>}
         </form>
       )}
+    </Card>
+  );
+}
+
+/** Designation (grade) master: the list employees pick from. Renaming one updates every employee who has it. */
+function Designations({ s, up }: { s: FirmSettings; up: (p: Partial<FirmSettings>) => void }) {
+  const { firm } = useAuth();
+  const mr = firm?.language === "en_mr";
+  const list = [...(s.designations ?? [])].sort((a, b) => a.code - b.code);
+  const set = (code: number, patch: Partial<Designation>) => up({ designations: list.map((d) => (d.code === code ? { ...d, ...patch } : d)) });
+  const add = () => up({ designations: [...list, { code: (list.at(-1)?.code ?? 0) + 1, name: "", name_mr: "" }] });
+  const remove = (code: number) => up({ designations: list.filter((d) => d.code !== code) });
+  const dup = new Set(list.map((d) => d.code).filter((c, i, a) => a.indexOf(c) !== i));
+  return (
+    <Card title="Designations" description="Grade master. Employees pick their designation from this list. Renaming one here changes it for every employee who has it (new payslips use the new name; finalized payslips keep what they showed).">
+      {list.length === 0 ? <Empty icon={<Plus className="size-6" />} title="No designations yet" body="Add your grades, e.g. 1 Chief Executive Officer, 2 Deputy Manager…" /> : (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[520px]">
+            <thead><tr><th className="th w-24">Code</th><th className="th">Designation</th>{mr && <th className="th">Marathi</th>}<th className="th w-12" /></tr></thead>
+            <tbody>{list.map((d, i) => (
+              <tr key={i}>
+                <td className="td"><input className={cx("input num h-9", dup.has(d.code) && "ring-2 ring-bad")} type="number" min={1} value={d.code} onChange={(e) => set(d.code, { code: Number(e.target.value) || 0 })} aria-label="Code" /></td>
+                <td className="td"><input className="input h-9" value={d.name} onChange={(e) => set(d.code, { name: e.target.value })} placeholder="Clerk" aria-label="Designation" /></td>
+                {mr && <td className="td"><input className="input h-9" value={d.name_mr ?? ""} onChange={(e) => set(d.code, { name_mr: e.target.value })} placeholder="क्लार्क" aria-label="Marathi name" /></td>}
+                <td className="td"><IconButton label={`Remove ${d.name}`} className="hover:text-bad" onClick={() => remove(d.code)}><Trash2 className="size-4" /></IconButton></td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
+      )}
+      {dup.size > 0 && <p className="mt-2 text-[13px] text-bad">Two designations have the same code. Give each a different code.</p>}
+      <div className="mt-3"><Button size="sm" variant="secondary" icon={<Plus className="size-4" />} onClick={add}>Add designation</Button></div>
+      <p className="mt-3 text-[12px] text-ink-3">Press <b>Save changes</b> at the top after editing.</p>
     </Card>
   );
 }
