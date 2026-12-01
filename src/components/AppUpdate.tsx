@@ -4,9 +4,10 @@ import { App } from "@capacitor/app";
 import { Download, RefreshCw, ShieldCheck } from "lucide-react";
 import { Updater } from "../lib/nativePlugins";
 import { Button } from "./ui";
+import { SITE_HOST } from "../lib/version";
 
 /** Published by android/build-native.cjs with every new app build. */
-const VERSION_URL = "https://payroll.techyverve.workers.dev/downloads/app-version.json";
+const VERSION_URL = `https://${SITE_HOST}/downloads/app-version.json`; // live or testing site
 type Latest = { versionCode: number; versionName: string; url: string; notes?: string; minVersionCode?: number };
 const LATER_KEY = "payverve-update-later";
 

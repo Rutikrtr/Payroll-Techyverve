@@ -1,3 +1,4 @@
+import { SITE_HOST } from "./version";
 /**
  * Reliable phone location for attendance scans.
  *
@@ -54,7 +55,7 @@ export function locationHelp(kind: LocationKind, accuracy?: number): string {
   }
   if (kind === "unsupported") return "This browser can't share location. Open the app in Chrome (Android) or Safari (iPhone).";
   if (kind === "denied") {
-    if (isAndroid()) return "Location is blocked for Payverve. In Chrome: ⋮ → Settings → Site settings → Location → payroll.techyverve.workers.dev → Allow. Also check phone Settings → Apps → Chrome → Permissions → Location → Allow, with \"Use precise location\" on. Then tap Try again.";
+    if (isAndroid()) return `Location is blocked for Payverve. In Chrome: ⋮ → Settings → Site settings → Location → ${SITE_HOST} → Allow. Also check phone Settings → Apps → Chrome → Permissions → Location → Allow, with \"Use precise location\" on. Then tap Try again.`;
     if (isIOS()) return "Location is blocked. Open Settings → Privacy & Security → Location Services → Safari Websites → While Using, and turn on Precise Location. Then tap Try again.";
     return "Location is blocked for this site. Allow location in your browser settings, then tap Try again.";
   }

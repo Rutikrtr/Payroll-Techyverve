@@ -3,6 +3,7 @@ import ReactDOM from "react-dom/client";
 import { Capacitor } from "@capacitor/core";
 import NativeShell from "./components/NativeShell";
 import OfflineBar from "./components/OfflineBar";
+import { IS_TESTING } from "./lib/version";
 
 // Installed desktop app with the title bar hidden: tint the window buttons' strip like the page, not wine.
 const wco = window.matchMedia?.("(display-mode: window-controls-overlay)");
@@ -80,6 +81,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
     <BrowserRouter>
       <NativeShell />
       <OfflineBar />
+      {IS_TESTING && <div className="no-print pointer-events-none fixed bottom-2 left-2 z-[100] rounded-md bg-amber-400 px-2 py-0.5 text-[11px] font-bold tracking-wide text-black/80 shadow">TEST SITE</div>}
       <AuthProvider>
         <ToastProvider>
           <Suspense fallback={<Spinner />}>

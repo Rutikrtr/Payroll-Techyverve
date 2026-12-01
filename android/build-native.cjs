@@ -19,7 +19,10 @@ const run = (cmd, args, cwd) => execFileSync("cmd.exe", ["/c", cmd, ...args], { 
 // The website's download folder (holds the APK itself) must not be packed into the app.
 fs.rmSync(path.join(PROJECT, "app", "src", "main", "assets", "public", "downloads"), { recursive: true, force: true });
 fs.writeFileSync(path.join(PROJECT, "local.properties"), "sdk.dir=" + ANDROID_HOME.split(path.sep).join("/") + "\n");
-run(path.join(PROJECT, "gradlew.bat"), ["assembleRelease", "bundleRelease", "--no-daemon", "-q"], PROJECT);
+const CHANNEL = process.env.CHANNEL === "testing" ? "testing" : "live";
+const HOST = CHANNEL === "testing" ? "testing-payroll.techyverve.workers.dev" : "payroll.techyverve.workers.dev";
+console.log("Channel:", CHANNEL);
+run(path.join(PROJECT, "gradlew.bat"), ["assembleRelease", "bundleRelease", "--no-daemon", "-q", `-Pchannel=${CHANNEL}`], PROJECT);
 
 const BT = path.join(ANDROID_HOME, "build-tools", fs.readdirSync(path.join(ANDROID_HOME, "build-tools")).sort().pop());
 const unsigned = path.join(PROJECT, "app", "build", "outputs", "apk", "release", "app-release-unsigned.apk");
@@ -37,7 +40,7 @@ const release = JSON.parse(fs.readFileSync(path.join(__dirname, "release.json"),
 const version = {
   versionCode: Number(gradle.match(/versionCode (\d+)/)[1]),
   versionName: gradle.match(/versionName "([^"]+)"/)[1],
-  url: "https://payroll.techyverve.workers.dev/downloads/techyverve.apk",
+  url: `https://${HOST}/downloads/techyverve.apk`,
   notes: release.notes || "",
   minVersionCode: Number(release.minVersionCode) || 0,
 };
@@ -46,7 +49,7 @@ console.log("Version file:", version.versionName, "(" + version.versionCode + ")
 
 // Play Store upload bundle, signed with the same key (outside the repo, next to the keystore).
 const aab = path.join(PROJECT, "app", "build", "outputs", "bundle", "release", "app-release.aab");
-const aabOut = path.join(SIGNING, "payverve-playstore.aab");
+const aabOut = path.join(SIGNING, CHANNEL === "testing" ? "payverve-testing.aab" : "payverve-playstore.aab");
 fs.copyFileSync(aab, aabOut);
 run(path.join(JAVA_HOME, "bin", "jarsigner.exe"), ["-keystore", KEYSTORE, "-storepass", password, "-keypass", password, "-sigalg", "SHA256withRSA", "-digestalg", "SHA-256", aabOut, "techyverve"], PROJECT);
 console.log("AAB:", aabOut, fs.statSync(aabOut).size, "bytes");

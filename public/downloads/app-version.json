@@ -1,7 +1,7 @@
 {
-  "versionCode": 33,
-  "versionName": "2.11.4",
+  "versionCode": 34,
+  "versionName": "1.0",
   "url": "https://payroll.techyverve.workers.dev/downloads/techyverve.apk",
-  "notes": "Attendance: only the table scrolls.",
+  "notes": "Payverve 1.0",
   "minVersionCode": 0
 }

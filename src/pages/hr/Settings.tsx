@@ -9,6 +9,7 @@ import type { CustomComponent, FirmSettings, Holiday, LeaveType, PtSlab, Shift, 
 import { Button, cx, Empty, Field, IconButton, PageHeader, Skeleton, Switch, Tabs, useToast } from "../../components/ui";
 import { useSettings, invalidate } from "../../lib/hooks";
 import { accessSummary, canAccess } from "../../lib/access";
+import { APP_VERSION, IS_TESTING } from "../../lib/version";
 import AccessModal from "../../components/AccessModal";
 import { firmUsers } from "../../lib/supabase";
 import { Loans, PayHeads } from "./PayHeadsLoans";
@@ -84,6 +85,7 @@ export default function Settings() {
               </div>
               <Button variant="secondary" icon={<LogOut className="size-4" />} onClick={signOut}>Sign out</Button>
             </div>
+            <p className="mt-3 text-[12px] text-ink-4">Payverve {APP_VERSION}{IS_TESTING ? " · test site" : ""}</p>
             {profile?.access && <p className="mt-3 text-[13px] text-ink-3">Your access: Dashboard{profile.access.length ? ", " + accessSummary(profile.access) : ""}.</p>}
           </Card>
         )}
