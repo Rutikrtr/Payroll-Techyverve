@@ -16,7 +16,8 @@ interface Overview {
   firm: { name: string; legal_name: string | null; address: string | null; city: string | null; state: string | null; pincode: string | null; phone: string | null; email: string | null };
   branch: { id: string; name: string; address: string | null; geofenced: boolean; radius_m: number };
   date: string; today: string; token: string | null;
-  rows: { emp_code: string; full_name: string; designation: string | null; status: AttStatus | null; check_in: string | null; check_out: string | null; is_late: boolean; in_dist: number | null; out_dist: number | null }[];
+  rows: { emp_code: string; full_name: string; designation: string | null; status: AttStatus | null; check_in: string | null; check_out: string | null; is_late: boolean; in_dist: number | null; out_dist: number | null;
+    login_id: string | null; off: boolean | null; shift_name: string | null; shift_start: string | null; shift_end: string | null; verify_at: string | null; mid_at: string | null; mid_by_admin: boolean }[];
 }
 type Filter = "all" | "in" | "open" | "missing";
 
@@ -176,7 +177,14 @@ function BranchDashboard() {
               return (
                 <li key={r.emp_code} className="flex items-center gap-3 px-4 py-3">
                   <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-wine-50 text-[12px] font-semibold text-wine-700">{initials(r.full_name)}</div>
-                  <div className="min-w-0 flex-1"><div className="truncate font-medium">{r.full_name}</div><div className="truncate text-[12px] text-ink-3">{r.emp_code}{r.designation ? ` · ${r.designation}` : ""}</div></div>
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate font-medium">{r.full_name}</div>
+                    <div className="truncate text-[12px] text-ink-3">{r.emp_code}{r.designation ? ` · ${r.designation}` : ""} · {r.login_id ? <span className="font-mono text-ink-2" title="App login ID">{r.login_id}</span> : <span className="italic">no app login yet</span>}</div>
+                    <div className="mt-0.5 flex flex-wrap gap-x-3 text-[12px]">
+                      {r.off ? <span className="font-medium text-indigo-700">Weekly off (rota)</span> : <span className="text-ink-2" title="Shift timing for this day"><Clock className="mr-0.5 inline size-3 text-ink-4" aria-hidden />{r.shift_name ? `${r.shift_name}: ` : "Shift: "}{t12(r.shift_start)}–{t12(r.shift_end)}</span>}
+                      {r.verify_at && <span className={r.mid_at ? "text-ok" : "text-ink-2"} title="Mid-shift verification time">Verify at {t12(r.verify_at)}{r.mid_at ? ` · ✓ ${r.mid_by_admin ? "by admin" : t12(r.mid_at.slice(0, 5))}` : ""}</span>}
+                    </div>
+                  </div>
                   <div className="hidden text-right text-[13px] sm:block">
                     <div className="num"><span className="text-ink-3">In </span>{t12(r.check_in)}{r.is_late && <span className="ml-1 text-warn">· late</span>}<Dist m={r.in_dist} /></div>
                     <div className="num"><span className="text-ink-3">Out </span>{t12(r.check_out)}<Dist m={r.out_dist} /></div>
