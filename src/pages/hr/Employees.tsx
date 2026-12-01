@@ -171,9 +171,17 @@ export default function Employees() {
               <Field label="Address"><input className="input" {...set("address")} /></Field>
             </Group>
             <Group title="Job">
-              <Field label="Designation"><input className="input" list="desigs" {...set("designation")} />
+              {(settings?.designations ?? []).length > 0 ? (
+                <Field label="Designation" hint="List from Settings → Designations">
+                  <select className="input" value={draft!.designation ?? ""} onChange={(ev) => setDraft({ ...draft!, designation: ev.target.value })}>
+                    <option value="">— Select —</option>
+                    {[...(settings!.designations ?? [])].sort((a, b) => a.code - b.code).map((d) => <option key={d.code} value={d.name}>{d.code}. {d.name}{d.name_mr ? ` / ${d.name_mr}` : ""}</option>)}
+                    {draft!.designation && !(settings!.designations ?? []).some((d) => d.name === draft!.designation) && <option value={draft!.designation}>{draft!.designation} (not in list)</option>}
+                  </select>
+                </Field>
+              ) : <Field label="Designation"><input className="input" list="desigs" {...set("designation")} />
                 <datalist id="desigs">{[...new Set([...(firm?.org_type === "bank" ? BANK_DESIGNATIONS : []), ...(employees ?? []).map((e) => e.designation).filter(Boolean) as string[]])].map((d) => <option key={d} value={d} />)}</datalist>
-              </Field>
+              </Field>}
               {firm?.shift_wise && (
                 <Field label="Shift" hint={(settings?.shifts ?? []).length ? undefined : "Create shifts in Settings → Attendance rules"}>
                   <select className="input" {...set("shift_id")}><option value="">Default shift</option>{(settings?.shifts ?? []).map((x) => <option key={x.id} value={x.id}>{x.name} ({x.start}–{x.end})</option>)}</select>

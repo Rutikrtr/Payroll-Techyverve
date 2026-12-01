@@ -55,6 +55,7 @@ export interface FirmSettings {
   /** with mid_missed_rule "count": every this many missed verifications in a month = one half-day cut */ mid_missed_per_half_day?: number;
   leave_policy?: LeavePolicy | null;
   /** when set, employees choose one of these types; the simple leave_policy pool is not used */ leave_types?: LeaveType[] | null;
+  /** designation (grade) master: employees pick from this list */ designations?: Designation[] | null;
   travel_slabs?: TravelSlab[] | null;
   tds_enabled: boolean; tds_rate: number;
   custom_components: CustomComponent[];
@@ -105,8 +106,10 @@ export interface PayrollRun {
  */
 export interface Line { label: string; amount: number; key?: string; group?: "fixed" | "variable"; loan_id?: string }
 
+export interface Designation { code: number; name: string; name_mr?: string | null }
+
 export interface SlipSnapshot {
-  employee: Pick<Employee, "emp_code" | "full_name" | "designation" | "department" | "date_of_joining" | "pan" | "uan" | "esi_number" | "bank_name" | "bank_account" | "ifsc">;
+  employee: Pick<Employee, "emp_code" | "full_name" | "designation" | "department" | "date_of_joining" | "pan" | "uan" | "esi_number" | "bank_name" | "bank_account" | "ifsc"> & { designation_mr?: string | null };
   attendance: { basis_days: number; paid_days: number; lop_days: number; present: number; half_days: number; paid_leave: number; absent: number; late_marks: number; ot_hours: number };
   earnings: Line[]; deductions: Line[];
   gross: number; total_deductions: number; net_pay: number;
