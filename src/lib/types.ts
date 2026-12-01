@@ -88,7 +88,7 @@ export interface Attendance {
   check_in: string | null; check_out: string | null; is_late: boolean; ot_hours: number; note: string | null;
   in_lat?: number | null; in_lng?: number | null; in_acc?: number | null;
   out_lat?: number | null; out_lng?: number | null; out_acc?: number | null;
-  mid_at?: string | null; mid_lat?: number | null; mid_lng?: number | null; mid_acc?: number | null;
+  mid_at?: string | null; /** ticked by the admin, not scanned */ mid_by_admin?: boolean; mid_lat?: number | null; mid_lng?: number | null; mid_acc?: number | null;
 }
 
 export interface Holiday { id: string; firm_id: string; date: string; name: string }

@@ -218,10 +218,18 @@ function Daily() {
                     {verifyOn && (() => {
                       const w = verifyWindow(settings, firm, e, entryOf(e.id)); const st = verifyState(w, a, date === today(), nowHHMM());
                       return <td className="td whitespace-nowrap text-[13px]" title={w ? `Window ${w.start}–${w.end}` : "No verification time set"}>
-                        {st === "done" ? <span className="font-medium text-ok">{a!.mid_at!.slice(0, 5)}</span>
-                          : st === "missed" ? <Badge tone="bad">{missedLabel(settings)}</Badge>
-                          : st === "open" ? <Badge tone="wine">Open</Badge>
-                          : <span className="text-ink-4">—</span>}
+                        {st ? (
+                          <label className="inline-flex cursor-pointer items-center gap-2">
+                            {/* Admin can tick verification by hand (e.g. phone problem) or untick a wrong one; scanned ones show the scan time. */}
+                            <input type="checkbox" className="size-[18px] cursor-pointer accent-[#1f8a4c]" checked={st === "done"} disabled={saving === e.id}
+                              aria-label={`Mid-shift verified: ${e.full_name}`}
+                              onChange={(ev) => save(e.id, ev.target.checked ? { mid_at: w!.start + ":00", mid_by_admin: true } : { mid_at: null, mid_by_admin: false, mid_lat: null, mid_lng: null, mid_acc: null })} />
+                            {st === "done" ? <span className="font-medium text-ok">{a!.mid_by_admin ? "Verified · by admin" : `Verified ${a!.mid_at!.slice(0, 5)}`}</span>
+                              : st === "missed" ? <Badge tone="bad">{missedLabel(settings)}</Badge>
+                              : st === "open" ? <Badge tone="wine">Open</Badge>
+                              : <span className="text-ink-3">At {w!.start}</span>}
+                          </label>
+                        ) : <span className="text-ink-4">—</span>}
                       </td>;
                     })()}
                     {settings.ot_enabled && <td className="td"><input type="number" min={0} step={0.5} aria-label="Overtime hours" className="input num h-9 w-20" defaultValue={a?.ot_hours ?? 0}

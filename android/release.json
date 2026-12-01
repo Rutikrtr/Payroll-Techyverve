@@ -1,4 +1,4 @@
 {
-  "notes": "Admin can approve leave before the branch manager; one device per admin login.",
+  "notes": "Admin can tick mid-shift verification on the attendance sheet.",
   "minVersionCode": 0
 }
