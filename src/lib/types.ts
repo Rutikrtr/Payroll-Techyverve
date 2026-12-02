@@ -50,7 +50,7 @@ export interface FirmSettings {
   pt_slabs?: PtSlab[] | null;
   shifts?: Shift[] | null;
   /** mid-shift verification (feature "mid_verify"): time for the firm, and how many minutes the window stays open */
-  mid_check_time?: string | null; mid_check_window?: number | null; mid_check_since?: string | null;
+  mid_check_time?: string | null; /** default "second half starts at" for staff without a shift */ second_half_time?: string | null; mid_check_window?: number | null; mid_check_since?: string | null;
   /** missed verification in payroll: only record it, half day, or absent */ mid_missed_rule?: "none" | "half_day" | "absent" | "count";
   /** with mid_missed_rule "count": every this many missed verifications in a month = one half-day cut */ mid_missed_per_half_day?: number;
   leave_policy?: LeavePolicy | null;
@@ -123,7 +123,7 @@ export interface Payslip {
 
 export type PtSlab = { gender: "M" | "F" | "all"; from: number; to: number | null; amount: number; /** February amount when it differs (Maharashtra: 300) */ feb?: number | null };
 
-export type Shift = { id: string; name: string; start: string; end: string; grace: number; /** mid-shift verification time, "15:00" (empty = none for this shift) */ verify?: string | null; /** minutes the verification stays open */ window?: number | null; /** unpaid break, e.g. 12:00–15:00 */ break_start?: string | null; break_end?: string | null };
+export type Shift = { id: string; name: string; start: string; end: string; grace: number; /** mid-shift verification time, "15:00" (empty = none for this shift) */ verify?: string | null; /** minutes the verification stays open */ window?: number | null; /** unpaid break, e.g. 12:00–15:00 */ break_start?: string | null; break_end?: string | null; /** "13:00": first-half leave staff come by then; arriving after it = first half absent, leaving before it = second half absent */ second_half?: string | null };
 
 export type LeaveRule = { mode: "monthly" | "yearly"; days: number };
 /** Paid leave per employee type. year_start: 1 = January, 4 = April (yearly quotas reset then). */

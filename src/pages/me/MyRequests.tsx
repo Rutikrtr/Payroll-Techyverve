@@ -6,7 +6,7 @@ import { useLive } from "../../lib/live";
 import { useAuth } from "../../lib/auth";
 import { hasFeature } from "../../lib/features";
 import { Badge, Button, Empty, Field, Modal, Skeleton, useToast, type Tone } from "../../components/ui";
-import { dateLabel, firstOfMonth, money, monthLabel, today } from "../../lib/format";
+import { dateLabel, firstOfMonth, money, monthLabel, today, ymd } from "../../lib/format";
 import { useSettings } from "../../lib/hooks";
 import { leaveRule, leaveYearStart } from "../../lib/payroll";
 import type { Employee } from "../../lib/types";
@@ -195,7 +195,7 @@ export default function MyRequests({ me }: { me: Employee }) {
           <form id="leave-form" onSubmit={applyLeave} className="space-y-4">
             {left != null && settings && <div className="flex items-center justify-between rounded-2xl bg-wine-50 px-4 py-3 text-[14px]"><span className="text-ink-2">Paid leave left {period}</span><b className="num text-wine-700">{fmt(left)} of {fmt(allowed)}</b></div>}
             <div className="grid grid-cols-2 gap-3">
-              <Field label="From *"><input className="input" type="date" required value={leave.from} onChange={(e) => setLeave({ ...leave, from: e.target.value, to: leave.half || leave.to < e.target.value ? e.target.value : leave.to })} /></Field>
+              <Field label="From *"><input className="input" type="date" required min={ymd(new Date(Date.now() - 7 * 864e5))} value={leave.from} onChange={(e) => setLeave({ ...leave, from: e.target.value, to: leave.half || leave.to < e.target.value ? e.target.value : leave.to })} /></Field>
               <Field label="To *"><input className="input" type="date" required min={leave.from} disabled={leave.half} value={leave.to} onChange={(e) => setLeave({ ...leave, to: e.target.value })} /></Field>
             </div>
             <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-line px-3 py-2.5">

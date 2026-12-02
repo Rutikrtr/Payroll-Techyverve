@@ -120,6 +120,7 @@ export default function Settings() {
                 <Field label="Shift start"><input type="time" className="input" value={s.shift_start.slice(0, 5)} onChange={(e) => up({ shift_start: e.target.value })} /></Field>
                 <Field label="Shift end"><input type="time" className="input" value={s.shift_end.slice(0, 5)} onChange={(e) => up({ shift_end: e.target.value })} /></Field>
                 <Field label="Late grace (minutes)" hint="Check-in after start + grace is late"><input min={0} {...num("late_grace_minutes")} /></Field>
+                <Field label="Second half starts at" hint="Empty = off. After it: first half absent; leaving before: second half absent"><input type="time" className="input" value={(s.second_half_time ?? "").slice(0, 5)} onChange={(e) => up({ second_half_time: e.target.value || null })} /></Field>
               </div>
               {hasFeature(myFirm, "mid_verify") && (
                 <div className="mt-4 grid gap-4 border-t border-line pt-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -391,7 +392,7 @@ function ShiftsEditor({ s, up, verifyOn, syncDefault = true }: { s: FirmSettings
     const d = syncDefault ? next[0] : undefined;
     up({
       shifts: next,
-      ...(d ? { shift_start: d.start, shift_end: d.end, late_grace_minutes: d.grace, mid_check_time: d.verify || null, mid_check_window: d.window ?? 30 } : {}),
+      ...(d ? { shift_start: d.start, shift_end: d.end, late_grace_minutes: d.grace, mid_check_time: d.verify || null, mid_check_window: d.window ?? 30, second_half_time: d.second_half || null } : {}),
       ...(next.some((x) => x.verify) && !s.mid_check_since ? { mid_check_since: today() } : {}),
     });
   };
@@ -404,7 +405,7 @@ function ShiftsEditor({ s, up, verifyOn, syncDefault = true }: { s: FirmSettings
         <div className="overflow-x-auto rounded-xl ring-1 ring-line">
           <table className="w-full text-[13px]">
             <thead><tr>
-              <th className="th">Shift name</th><th className="th">Start</th><th className="th">End</th><th className="th">Break (unpaid)</th><th className="th">Late grace (min)</th>
+              <th className="th">Shift name</th><th className="th">Start</th><th className="th">End</th><th className="th">Break (unpaid)</th><th className="th">Late grace (min)</th><th className="th">Second half from</th>
               {verifyOn && <><th className="th">Mid-shift verification</th><th className="th">Window (min)</th></>}<th className="th w-10" />
             </tr></thead>
             <tbody>{shifts.map((x, i) => (
@@ -414,6 +415,7 @@ function ShiftsEditor({ s, up, verifyOn, syncDefault = true }: { s: FirmSettings
                 <td className="td"><input className="input h-9" type="time" value={x.end} onChange={(e) => set(i, { end: e.target.value })} /></td>
                 <td className="td"><div className="flex items-center gap-1"><input className="input h-9 w-[110px]" type="time" aria-label={`Break start for ${x.name}`} value={x.break_start ?? ""} onChange={(e) => set(i, { break_start: e.target.value || null })} /><span className="text-ink-4">–</span><input className="input h-9 w-[110px]" type="time" aria-label={`Break end for ${x.name}`} value={x.break_end ?? ""} onChange={(e) => set(i, { break_end: e.target.value || null })} /></div></td>
                 <td className="td"><input className="input num h-9 w-20" type="number" min={0} value={x.grace} onChange={(e) => set(i, { grace: Number(e.target.value) || 0 })} /></td>
+                <td className="td"><input className="input h-9 w-[110px]" type="time" aria-label={`Second half start for ${x.name}`} value={x.second_half ?? ""} onChange={(e) => set(i, { second_half: e.target.value || null })} /></td>
                 {verifyOn && <>
                   <td className="td"><div className="flex items-center gap-2">
                     <label className="flex cursor-pointer items-center gap-1.5 whitespace-nowrap text-[12px]"><input type="checkbox" className="size-4 accent-[#8a2546]" aria-label={`Mid-shift verification for ${x.name}`} checked={!!x.verify} onChange={(e) => set(i, { verify: e.target.checked ? midOf(x.start, x.end) : null })} />Verify at</label>
@@ -427,6 +429,7 @@ function ShiftsEditor({ s, up, verifyOn, syncDefault = true }: { s: FirmSettings
           </table>
         </div>
       )}
+      {shifts.length > 0 && <p className="text-[12px] text-ink-3">Second half from (e.g. 13:00): staff on first-half leave must scan in by this time + grace. Without leave, coming at or after it = first half absent (half day, no late mark); leaving before it = second half absent (half day, no missed verification). Leave empty to switch off.</p>}
       {verifyOn && shifts.length > 0 && <p className="text-[12px] text-ink-3">Untick "Verify at" for a shift that doesn't need the mid-shift scan. Ticking it suggests the middle of the shift; change it if you like.</p>}
       <Button size="sm" variant="secondary" icon={<Plus className="size-4" />} onClick={add}>Add shift</Button>
     </div>
