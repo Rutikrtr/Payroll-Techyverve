@@ -57,8 +57,9 @@ export const missedLabel = (s: FirmSettings | null | undefined) =>
   s?.mid_missed_rule === "half_day" ? "Missed · half day" : s?.mid_missed_rule === "absent" ? "Missed · absent" : s?.mid_missed_rule === "count" ? `Missed · ${missedEvery(s)} = half day` : "Missed";
 
 /** Verification state of one attendance row against the window, for badges. */
-export function verifyState(w: { start: string; end: string; since?: string | null } | null, row: { check_in: string | null; mid_at?: string | null; date?: string } | null | undefined, isToday: boolean, nowHHMM: string) {
+export function verifyState(w: { start: string; end: string; since?: string | null } | null, row: { check_in: string | null; mid_at?: string | null; date?: string; note?: string | null } | null | undefined, isToday: boolean, nowHHMM: string) {
   if (!w || !row?.check_in) return null;
+  if (row.note?.startsWith("Half-day leave")) return null; // half the day is approved leave: no mid-shift verification
   if (row.mid_at) return "done" as const;
   if (row.check_in.slice(0, 5) >= w.start) return null; // arrived after the verification time: nothing to verify
   if (isToday && nowHHMM < w.start) return "upcoming" as const;
