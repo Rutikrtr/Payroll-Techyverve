@@ -65,6 +65,7 @@ export interface FirmSettings {
 
 export interface Employee {
   id: string; firm_id: string; emp_code: string; full_name: string; email: string | null; phone: string | null;
+  /** marked present automatically with the shift timing (staff who can't scan, e.g. kitchen) */ auto_attendance?: boolean;
   designation: string | null; department: string | null; date_of_joining: string | null; date_of_exit: string | null;
   pan: string | null; uan: string | null; esi_number: string | null;
   bank_name: string | null; bank_account: string | null; ifsc: string | null;

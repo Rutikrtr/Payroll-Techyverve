@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "react-router-dom";
+import { shiftFor, useRosters } from "../../lib/roster";
+const t12 = (v?: string | null) => { if (!v) return "—"; const [h, m] = v.split(":").map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
 import { sortBranches } from "../../lib/branchSort";
 import { Pencil, Plus, Search, Users } from "lucide-react";
 import { supabase } from "../../lib/supabase";
@@ -37,6 +39,8 @@ export default function Employees() {
   const [branchFilter, setBranchFilter] = useState("all");
   // Per-employee earning heads (e.g. DA, travel) count towards monthly gross, same as on the payslip.
   const { settings } = useSettings();
+  const { rosters } = useRosters(firm);
+  const onRoster = useMemo(() => new Set((rosters ?? []).map((r) => r.employee_id)), [rosters]);
   const [headPay, setHeadPay] = useState<Map<string, number>>(new Map());
   useEffect(() => {
     const earning = new Set((settings?.custom_components ?? []).filter((c) => c.kind === "earning" && c.calc === "per_employee").map((c) => c.id));
@@ -104,7 +108,7 @@ export default function Employees() {
 
   return (
     <>
-      <PageHeader title="Employees" subtitle={`${activeCount} active of ${firm?.employee_limit} allowed · Monthly gross ${money(payrollCost)}`}
+      <PageHeader title="Employees" subtitle={`${activeCount} active of ${firm?.employee_limit} allowed`}
         actions={<Button icon={<Plus className="size-4" />} onClick={openNew}>Add employee</Button>} />
 
       <div className="card overflow-hidden">
@@ -128,7 +132,7 @@ export default function Employees() {
           : (
             <div className="table-scroll overflow-auto">
               <table className="w-full min-w-[820px]">
-                <thead><tr><th className="th">Employee</th><th className="th">{multi ? "Branch" : "Department"}</th><th className="th">App login</th><th className="th">Joined</th><th className="th text-right">Monthly gross</th><th className="th">Statutory</th><th className="th">Status</th><th className="th w-12" /></tr></thead>
+                <thead><tr><th className="th">Employee</th><th className="th">{multi ? "Branch" : "Department"}</th><th className="th">App login</th><th className="th">Joined</th><th className="th">Shift</th><th className="th">Statutory</th><th className="th">Status</th><th className="th w-12" /></tr></thead>
                 <tbody>
                   {list.map((e) => (
                     <tr key={e.id} className="hover:bg-canvas/60">
@@ -141,7 +145,13 @@ export default function Employees() {
                       <td className="td text-ink-2">{multi ? branchName(e.branch_id) : e.department || "—"}</td>
                       {<td className="td">{logins.get(e.id) ? <span className="font-mono text-[13px]">{logins.get(e.id)}</span> : <span className="text-[12px] text-ink-4">No login</span>}</td>}
                       <td className="td text-ink-2">{dateLabel(e.date_of_joining)}</td>
-                      <td className="td num text-right font-medium">{money(grossOf(e))}</td>
+                      <td className="td whitespace-nowrap text-[13px]">{(() => {
+                        const sh = shiftFor(settings, firm, e, null);
+                        const name = sh ? sh.name : "General";
+                        const time = `${t12(sh?.start ?? settings?.shift_start)}–${t12(sh?.end ?? settings?.shift_end)}`;
+                        return <><div className="font-medium">{name}</div><div className="text-[12px] text-ink-3">{time}
+                          {onRoster.has(e.id) && <span className="ml-1.5"><Badge tone="wine">Rota</Badge></span>}{e.auto_attendance && <span className="ml-1.5"><Badge tone="ok">Auto</Badge></span>}</div></>;
+                      })()}</td>
                       <td className="td"><div className="flex gap-1">{e.pf_applicable && <Badge>PF</Badge>}{e.esi_applicable && <Badge>ESI</Badge>}</div></td>
                       <td className="td"><Badge dot tone={e.status === "active" ? "ok" : "neutral"}>{e.status === "active" ? "Active" : "Inactive"}</Badge></td>
                       <td className="td"><IconButton label={`Edit ${e.full_name}`} onClick={() => setDraft(e)}><Pencil className="size-4" /></IconButton></td>
@@ -224,6 +234,7 @@ export default function Employees() {
               <Field label="IFSC"><input className="input uppercase" {...set("ifsc")} /></Field>
             </Group>
             <div className="divide-y divide-line rounded-xl border border-line px-4">
+              <Switch label="Auto attendance" description="Marked present every working day with the shift timing, without scanning (e.g. kitchen staff). Leave, holidays and weekly offs still apply." checked={!!draft.auto_attendance} onChange={(v) => setDraft({ ...draft, auto_attendance: v })} />
               <Switch label="PF applicable" description="Deduct employee provident fund" checked={!!draft.pf_applicable} onChange={(v) => setDraft({ ...draft, pf_applicable: v })} />
               {settings?.esi_enabled && <Switch label="ESI applicable" description="Deduct ESI when gross is under the threshold" checked={!!draft.esi_applicable} onChange={(v) => setDraft({ ...draft, esi_applicable: v })} />}
               <Switch label="Active" description="Inactive employees are excluded from attendance and payroll" checked={draft.status === "active"} onChange={(v) => setDraft({ ...draft, status: v ? "active" : "inactive" })} />

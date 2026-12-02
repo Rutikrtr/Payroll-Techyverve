@@ -231,7 +231,7 @@ function Daily() {
                     <td className="td sticky left-0 z-[1] bg-[rgb(var(--surface))]">
                       <div className="flex items-center gap-3">
                         <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-wine-50 text-[12px] font-semibold text-wine-700">{initials(e.full_name)}</div>
-                        <div className="min-w-0"><div className="truncate font-medium" title={e.full_name}>{e.full_name}</div><div className="whitespace-nowrap text-[12px] text-ink-3">{e.emp_code} · {e.department || "—"}</div>
+                        <div className="min-w-0"><div className="truncate font-medium" title={e.full_name}>{e.full_name}{e.auto_attendance && <span className="ml-1.5 rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700" title="Marked present automatically with the shift timing">AUTO</span>}</div><div className="whitespace-nowrap text-[12px] text-ink-3">{e.emp_code} · {e.department || "—"}</div>
                           {(() => { const en = entryOf(e.id); if (!en) return null; const sh = shiftFor(settings, firm, e, en);
                             return <div className={`mt-0.5 text-[11px] font-medium ${en === "off" ? "text-indigo-700" : "text-wine-700"}`}>Rota: {en === "off" ? "weekly off" : sh ? `${sh.name} ${sh.start}–${sh.end}` : "shift removed"}</div>; })()}</div>
                       </div>

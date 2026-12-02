@@ -7,9 +7,10 @@ const addMin = (t: string, m: number) => { const [h, mi] = t.split(":").map(Numb
  * Today's mid-shift verification window for an employee ("15:00"–"15:30"), or null when the firm doesn't have
  * the feature or no time is set. Same rule as the server: the employee's shift time, else the firm's.
  */
-export function verifyWindow(s: FirmSettings | null | undefined, firm: { features?: Features | null; shift_wise?: boolean } | null | undefined, e?: Pick<Employee, "shift_id"> | null, rosterDay?: string | null) {
+export function verifyWindow(s: FirmSettings | null | undefined, firm: { features?: Features | null; shift_wise?: boolean } | null | undefined, e?: Pick<Employee, "shift_id" | "auto_attendance"> | null, rosterDay?: string | null) {
   if (!s || !hasFeature(firm, "mid_verify")) return null;
   if (rosterDay === "off") return null; // rostered weekly off: nothing to verify
+  if (e?.auto_attendance) return null; // auto attendance: no scans, so no verification
   const rostered = rosterDay ? (s.shifts ?? []).find((x) => x.id === rosterDay) : undefined;
   const shift = rostered ?? (firm?.shift_wise && e?.shift_id ? (s.shifts ?? []).find((x) => x.id === e.shift_id) : null);
   // A shift-wise employee follows only their own shift (empty time = no verification for that shift).
@@ -26,7 +27,7 @@ export function verifyWindow(s: FirmSettings | null | undefined, firm: { feature
  */
 export function applyMissedRule<R extends { date: string; status: string; check_in: string | null; mid_at?: string | null }>(
   rows: R[], s: FirmSettings | null | undefined, firm: { features?: Features | null; shift_wise?: boolean } | null | undefined,
-  e: Pick<Employee, "shift_id"> | null | undefined, todayYmd: string, nowHHMM: string,
+  e: Pick<Employee, "shift_id" | "auto_attendance"> | null | undefined, todayYmd: string, nowHHMM: string,
   rosterDayOf?: (date: string) => string | null,
 ): { rows: R[]; missed: number } {
   const rule = s?.mid_missed_rule ?? "none";

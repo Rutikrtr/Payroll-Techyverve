@@ -17,7 +17,7 @@ interface Overview {
   branch: { id: string; name: string; address: string | null; geofenced: boolean; radius_m: number };
   date: string; today: string; token: string | null;
   rows: { emp_code: string; full_name: string; designation: string | null; status: AttStatus | null; check_in: string | null; check_out: string | null; is_late: boolean; in_dist: number | null; out_dist: number | null;
-    login_id: string | null; off: boolean | null; shift_name: string | null; shift_start: string | null; shift_end: string | null; verify_at: string | null; mid_at: string | null; mid_by_admin: boolean }[];
+    login_id: string | null; off: boolean | null; shift_name: string | null; shift_start: string | null; shift_end: string | null; verify_at: string | null; mid_at: string | null; mid_by_admin: boolean; auto?: boolean }[];
 }
 type Filter = "all" | "in" | "open" | "missing";
 
@@ -182,6 +182,7 @@ function BranchDashboard() {
                     <div className="truncate text-[12px] text-ink-3">{r.emp_code}{r.designation ? ` · ${r.designation}` : ""} · {r.login_id ? <span className="font-mono text-ink-2" title="App login ID">{r.login_id}</span> : <span className="italic">no app login yet</span>}</div>
                     <div className="mt-0.5 flex flex-wrap gap-x-3 text-[12px]">
                       {r.off ? <span className="font-medium text-indigo-700">Weekly off (rota)</span> : <span className="text-ink-2" title="Shift timing for this day"><Clock className="mr-0.5 inline size-3 text-ink-4" aria-hidden />{r.shift_name ? `${r.shift_name}: ` : "Shift: "}{t12(r.shift_start)}–{t12(r.shift_end)}</span>}
+                      {r.auto && <span className="font-medium text-ok">Auto attendance</span>}
                       {r.verify_at && <span className={r.mid_at ? "text-ok" : "text-ink-2"} title="Mid-shift verification time">Verify at {t12(r.verify_at)}{r.mid_at ? ` · ✓ ${r.mid_by_admin ? "by admin" : t12(r.mid_at.slice(0, 5))}` : ""}</span>}
                     </div>
                   </div>
