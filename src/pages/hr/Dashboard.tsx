@@ -6,24 +6,28 @@ import { supabase } from "../../lib/supabase";
 import { useLive } from "../../lib/live";
 import { useAuth } from "../../lib/auth";
 import type { Attendance, Employee, Holiday, PayrollRun } from "../../lib/types";
-import { Badge, Button, Empty, PageHeader, Skeleton } from "../../components/ui";
+import { Badge, Button, Empty, Modal, PageHeader, Skeleton } from "../../components/ui";
 import { dateLabel, initials, money, monthLabel, parseYmd, today, ymd } from "../../lib/format";
 import { STATUS } from "../../lib/hooks";
 import InstallApp from "../../components/InstallApp";
 
 const PIE = ["#7b1e3a", "#4b5bfc", "#bf5d79", "#7ea1f3", "#d993a6", "#2a3550", "#a4acc4"];
 
-function Stat({ label, value, sub, icon, tone, className = "" }: { label: string; value: number | string; sub: string; icon: ReactNode; tone: string; className?: string }) {
+function Stat({ label, value, sub, icon, tone, className = "", onClick }: { label: string; value: number | string; sub: string; icon: ReactNode; tone: string; className?: string; onClick?: () => void }) {
   return (
-    <div className={`card p-5 ${className}`}>
+    <button type="button" onClick={onClick} className={`card cursor-pointer p-5 text-left transition-shadow hover:ring-2 hover:ring-wine-200 ${className}`}>
       <div className="flex items-center gap-2 text-[13px] text-ink-3">
         <span className={`flex size-7 items-center justify-center rounded-md ${tone}`}>{icon}</span>{label}
       </div>
       <div className="num mt-3 font-display text-[30px] font-medium leading-none tracking-[-0.03em]">{value}</div>
       <div className="mt-2 text-[12px] text-ink-3">{sub}</div>
-    </div>
+    </button>
   );
 }
+
+type ListKey = "present" | "absent" | "leave" | "late" | "unmarked";
+const LIST_TITLE: Record<ListKey, string> = { present: "Present today", absent: "Absent today", leave: "On leave today", late: "Late arrivals today", unmarked: "Not marked yet" };
+const hm = (t: string | null | undefined) => t ? new Date(`2000-01-01T${t}`).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" }) : "";
 
 export default function Dashboard() {
   const { firm } = useAuth();
@@ -31,6 +35,8 @@ export default function Dashboard() {
   const [att, setAtt] = useState<Attendance[]>([]);
   const [hols, setHols] = useState<Holiday[]>([]);
   const [run, setRun] = useState<PayrollRun | null>(null);
+  const [branches, setBranches] = useState<Map<string, string>>(new Map());
+  const [open, setOpen] = useState<ListKey | null>(null);
   const t = today();
 
   useEffect(() => {
@@ -41,6 +47,7 @@ export default function Dashboard() {
       supabase.from("holidays").select("*").gte("date", t).order("date").limit(4),
       supabase.from("payroll_runs").select("*").order("month", { ascending: false }).limit(1).maybeSingle(),
     ]).then(([e, a, h, r]) => { setEmps(e.data ?? []); setAtt(a.data ?? []); setHols(h.data ?? []); setRun(r.data); });
+    supabase.from("branches").select("id, name").then(({ data }) => setBranches(new Map((data ?? []).map((b) => [b.id, b.name]))));
   }, [t]);
   // Live: "Present today" and the charts move as people check in.
   useLive(["attendance"], () => supabase.from("attendance").select("*").gte("date", ymd(new Date(Date.now() - 13 * 864e5))).lte("date", t).then(({ data }) => data && setAtt(data)));
@@ -75,7 +82,16 @@ export default function Dashboard() {
     const empById = new Map(list.map((e) => [e.id, e]));
     const absentees = absentRows.map((a) => ({ a, e: empById.get(a.employee_id) })).filter((x) => x.e);
     const lateList = todays.filter((a) => a.is_late).map((a) => ({ a, e: empById.get(a.employee_id) })).filter((x) => x.e);
-    return { total: list.length, present, absent: absentRows.length, leave, late, unmarked, trend, depts, absentees, lateList };
+    const pick = (rows: Attendance[]) => rows.map((a) => ({ a: a as Attendance | null, e: empById.get(a.employee_id)! })).filter((x) => x.e);
+    const lists: Record<ListKey, { a: Attendance | null; e: Employee }[]> = {
+      present: pick(todays.filter((a) => ["present", "half_day"].includes(a.status))),
+      absent: pick(absentRows),
+      leave: pick(todays.filter((a) => a.status === "paid_leave")),
+      late: pick(todays.filter((a) => a.is_late)),
+      unmarked: list.filter((e) => !byEmp.has(e.id)).map((e) => ({ a: null, e })),
+    };
+    Object.values(lists).forEach((l) => l.sort((x, y) => x.e.emp_code.localeCompare(y.e.emp_code, undefined, { numeric: true })));
+    return { total: list.length, present, absent: absentRows.length, leave, late, unmarked, trend, depts, absentees, lateList, lists };
   }, [emps, att, t]);
 
   const pct = d.total ? Math.round((d.present / d.total) * 100) : 0;
@@ -101,7 +117,7 @@ export default function Dashboard() {
 
       {/* Bento row 1 */}
       <div className="grid gap-4 grid-cols-2 xl:grid-cols-5">
-        <div className="col-span-2 relative overflow-hidden rounded-xl bg-[#3a0f20] p-6 text-white shadow-card">
+        <div role="button" tabIndex={0} onClick={() => setOpen("present")} onKeyDown={(e) => e.key === "Enter" && setOpen("present")} className="col-span-2 relative cursor-pointer overflow-hidden rounded-xl bg-[#3a0f20] p-6 text-white shadow-card">
           <div className="pointer-events-none absolute -right-16 -top-20 size-64 rounded-full bg-wine-600/50 blur-3xl" aria-hidden />
           <div className="relative flex items-start justify-between gap-6">
             <div>
@@ -111,7 +127,7 @@ export default function Dashboard() {
               </div>
               <div className="mt-3 flex flex-wrap gap-2 text-[12px]">
                 <span className="rounded-full bg-white/10 px-2.5 py-1">{pct}% attendance</span>
-                {d.unmarked > 0 && <span className="rounded-full bg-amber-400/15 px-2.5 py-1 text-amber-200">{d.unmarked} not marked yet</span>}
+                {d.unmarked > 0 && <span role="button" onClick={(ev) => { ev.stopPropagation(); setOpen("unmarked"); }} className="cursor-pointer rounded-full bg-amber-400/15 px-2.5 py-1 text-amber-200 hover:bg-amber-400/25">{d.unmarked} not marked yet</span>}
               </div>
             </div>
             <svg viewBox="0 0 36 36" className="size-24 shrink-0 -rotate-90" role="img" aria-label={`${pct}% present`}>
@@ -121,10 +137,30 @@ export default function Dashboard() {
             </svg>
           </div>
         </div>
-        <Stat label="Absent" value={d.absent} sub="Including unpaid leave" icon={<UserX className="size-4" />} tone="bg-rose-50 text-bad" />
-        <Stat label="On leave" value={d.leave} sub="Paid leave today" icon={<UserMinus className="size-4" />} tone="bg-indigo-50 text-iris" />
-        <Stat label="Late arrivals" value={d.late} sub={`After grace period`} icon={<Clock className="size-4" />} tone="bg-amber-50 text-warn" className="col-span-2 xl:col-span-1" />
+        <Stat label="Absent" value={d.absent} sub="Including unpaid leave" icon={<UserX className="size-4" />} tone="bg-rose-50 text-bad" onClick={() => setOpen("absent")} />
+        <Stat label="On leave" value={d.leave} sub="Paid leave today" icon={<UserMinus className="size-4" />} tone="bg-indigo-50 text-iris" onClick={() => setOpen("leave")} />
+        <Stat label="Late arrivals" value={d.late} sub={`After grace period`} icon={<Clock className="size-4" />} tone="bg-amber-50 text-warn" className="col-span-2 xl:col-span-1" onClick={() => setOpen("late")} />
       </div>
+
+      <Modal open={!!open} onClose={() => setOpen(null)} title={open ? `${LIST_TITLE[open]} · ${open ? d.lists[open].length : 0}` : ""} description={dateStr} wide>
+        {open && (d.lists[open].length === 0 ? <p className="py-6 text-center text-ink-3">Nobody in this list today.</p> : (
+          <div className="max-h-[60vh] overflow-auto rounded-xl ring-1 ring-line">
+            <table className="w-full text-[13px]">
+              <thead className="sticky top-0 bg-white"><tr><th className="th w-10">#</th><th className="th">Employee</th><th className="th">Branch</th><th className="th">Check-in</th><th className="th">Check-out</th><th className="th">Status</th></tr></thead>
+              <tbody>{d.lists[open].map(({ a, e }, i) => (
+                <tr key={e.id}>
+                  <td className="td text-ink-3">{i + 1}</td>
+                  <td className="td"><Link to={`/app/employees/${e.id}`} className="font-medium hover:underline">{e.full_name}</Link><div className="text-[12px] text-ink-3">{e.emp_code}{e.designation ? ` · ${e.designation}` : ""}</div></td>
+                  <td className="td">{(e.branch_id && branches.get(e.branch_id)) || "—"}</td>
+                  <td className="td num whitespace-nowrap">{hm(a?.check_in) || "—"}{a?.is_late && <span className="ml-1.5 text-[11px] font-medium text-warn">Late</span>}</td>
+                  <td className="td num whitespace-nowrap">{hm(a?.check_out) || "—"}</td>
+                  <td className="td">{a ? <Badge tone={STATUS[a.status].tone}>{STATUS[a.status].label}</Badge> : <Badge tone="warn">Not marked</Badge>}{a?.note && <div className="mt-0.5 text-[11px] text-ink-3">{a.note}</div>}</td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
+        ))}
+      </Modal>
 
       {/* Bento row 2 */}
       <div className="mt-4 grid gap-4 lg:grid-cols-3">
